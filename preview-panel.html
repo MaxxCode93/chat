@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumen — CyberOne</title>
+<link rel="shortcut icon" type="image/png" href="/chat_new/assets/img/favicon.png">
+<link rel="stylesheet" href="/chat_new/assets/plugins/icofont/icofont.min.css">
+<link rel="stylesheet" href="/chat_new/assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="/chat_new/assets/fonts/open_sans/open-sans.css">
+<link rel="stylesheet" href="/chat_new/assets/css/v5/theme.css">
+<style>
+  body { padding-bottom: 40px; }
+  .adm-wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px; }
+  .adm-top { display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+             border-bottom:1px solid var(--x-border); padding-bottom:16px; margin-bottom:24px; }
+  .adm-top h1 { font-size:20px; margin:0; flex:1; }
+  .adm-nav { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:24px; }
+  .adm-nav a { padding:8px 14px; border-radius:var(--x-radius-sm); color:var(--x-text-soft);
+               font-weight:500; font-size:14px; }
+  .adm-nav a:hover { background:var(--x-surface-2); color:var(--x-brand); }
+  .adm-nav a.on { background:var(--x-brand); color:#fff; }
+  .adm-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+               gap:16px; margin-bottom:24px; }
+  .adm-stat .n { font-size:28px; font-weight:700; line-height:1.1; }
+  .adm-stat .l { color:var(--x-text-muted); font-size:13px; text-transform:uppercase;
+                 letter-spacing:.06em; }
+  .adm-tabla { width:100%; border-collapse:collapse; font-size:14px; }
+  .adm-tabla th { text-align:left; color:var(--x-text-muted); font-size:12px;
+                  text-transform:uppercase; letter-spacing:.06em; padding:10px 12px;
+                  border-bottom:2px solid var(--x-border); white-space:nowrap; }
+  .adm-tabla td { padding:10px 12px; border-bottom:1px solid var(--x-border);
+                  vertical-align:middle; }
+  .adm-tabla tr:hover td { background:var(--x-surface-2); }
+  .adm-acciones { display:flex; gap:6px; flex-wrap:wrap; }
+  .adm-acciones .btn { padding:4px 10px; font-size:13px; }
+  .adm-aviso { padding:12px 16px; border-radius:var(--x-radius-sm); margin-bottom:20px;
+               font-size:14px; }
+  .adm-aviso.ok { background:rgba(0,169,127,.12); color:var(--x-success); }
+  .adm-aviso.err { background:rgba(220,38,38,.12); color:var(--x-danger); }
+</style>
+</head>
+<body>
+
+<div class="adm-wrap">
+
+  <div class="adm-top">
+    <h1><i class="icofont-dashboard-web"></i> Panel de administración</h1>
+    <span class="x-muted">admin</span>
+    <a class="btn btn-default btn-sm" href="/chat_new/">Volver al chat</a>
+  </div>
+
+  <nav class="adm-nav">
+    <a href="/chat_new/panel" class="on">Resumen</a>
+    <a href="/chat_new/panel/usuarios">Usuarios</a>
+    <a href="/chat_new/panel/sistema">Sistema</a>
+  </nav>
+
+  <form id="adm-csrf-holder" style="display:none">
+    <input type="hidden" name="csrf" value="45bd94470ef82bbebf6f2bce184945013d3845cf6e536fa156ebdf42dcc83c85">
+  </form>
+
+<div class="adm-stats">
+  <div class="x-card adm-stat"><div class="n">0</div><div class="l">Usuarios</div></div>
+  <div class="x-card adm-stat"><div class="n">0</div><div class="l">En línea</div></div>
+  <div class="x-card adm-stat"><div class="n">0</div><div class="l">Mensajes</div></div>
+  <div class="x-card adm-stat"><div class="n">0</div><div class="l">Staff</div></div>
+  <div class="x-card adm-stat"><div class="n">0</div><div class="l">Baneados</div></div>
+</div>
+
+<div class="x-card">
+  <h2 style="font-size:16px;margin-top:0">Últimos registros</h2><table class="adm-tabla"><thead><tr><th>ID</th><th>Usuario</th><th>Correo</th><th>Rango</th><th>Privilegios</th><th>Registro</th></tr></thead><tbody></tbody></table></div>
+
+</div>
+</body>
+</html>

@@ -53,7 +53,9 @@ if (!defined('XC_SECURITY_LOADED')) {
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('X-XSS-Protection: 0'); // obsoleto; el filtro por defecto crea agujeros
-        header("Permissions-Policy: geolocation=(), microphone=(self), camera=()");
+        // 'unload' deshabilitado a propósito: está obsoleto y los navegadores
+        // ya no lo permiten (usamos 'pagehide' en su lugar).
+        header('Permissions-Policy: geolocation=(), camera=(), unload=(), microphone=(self)');
 
         if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
@@ -150,5 +152,49 @@ if (!function_exists('xc_stream_file')) {
         }
 
         return true;
+    }
+}
+
+if (!function_exists('xc_csrf_token')) {
+    /**
+     * Token CSRF de la sesión.
+     *
+     * Sin esto, cualquier página externa podía hacer que el navegador de un
+     * usuario con sesión abierta enviara peticiones al gateway (un formulario
+     * oculto con data=act=kill&user=... basta). Se genera uno por sesión y se
+     * reutiliza: no hay que rotarlo en cada petición porque el chat manda
+     * varias por segundo y el long-polling las reordenaría.
+     */
+    function xc_csrf_token(): string
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (empty($_SESSION['xc_csrf']) || !is_string($_SESSION['xc_csrf'])) {
+            $_SESSION['xc_csrf'] = bin2hex(random_bytes(32));
+        }
+
+        return $_SESSION['xc_csrf'];
+    }
+}
+
+if (!function_exists('xc_csrf_check')) {
+    /**
+     * Comprueba el token recibido contra el de la sesión.
+     *
+     * hash_equals y no ===: la comparación de cadenas normal se detiene en el
+     * primer byte distinto y eso filtra, byte a byte, cuánto se parece el
+     * token enviado al correcto.
+     */
+    function xc_csrf_check(?string $recibido): bool
+    {
+        if ($recibido === null || $recibido === '') {
+            return false;
+        }
+
+        $esperado = $_SESSION['xc_csrf'] ?? '';
+
+        return is_string($esperado) && $esperado !== '' && hash_equals($esperado, $recibido);
     }
 }

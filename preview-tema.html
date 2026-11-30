@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberOne v5 — muestra del tema</title>
+
+<!-- Los mismos estilos que carga el chat, en el mismo orden. -->
+<link rel="stylesheet" href="assets/plugins/icofont/icofont.min.css">
+<link rel="stylesheet" href="assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="assets/fonts/open_sans/open-sans.css">
+<link rel="stylesheet" href="assets/css/v4/main.css">
+<link rel="stylesheet" href="assets/css/v5/theme.css">
+
+<style>
+  /* Sólo para la muestra: separar las secciones. No forma parte del tema. */
+  .demo { padding: 24px; max-width: 1100px; margin: 0 auto; }
+  .demo h2 { margin: 32px 0 12px; font-size: 18px; text-transform: uppercase;
+             letter-spacing: .08em; color: var(--x-text-muted); }
+  .demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 767px) { .demo-row { grid-template-columns: 1fr; } }
+  .demo-msgs { max-height: 340px; overflow-y: auto; }
+</style>
+</head>
+
+<body>
+
+<nav class="navbar navbar-default navbar-fixed-top" role="navigation">
+  <div class="container">
+    <a class="navbar-brand" href="#">
+      <i class="icofont-speech-comments"></i> <span>CyberOne</span>
+    </a>
+    <div class="pull-right">
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+          <a href="#" id="xc-theme-toggle" role="button" title="Cambiar tema">
+            <i class="icofont-ui-theme"></i>
+          </a>
+        </li>
+        <li class="hidden-sm">
+          <a role="button"><i class="icofont-users-alt-2"></i>
+            Online <span class="badge">128</span></a>
+        </li>
+        <li><a role="button"><i class="icofont-sign-in"></i> Registrarse</a></li>
+        <li><a role="button"><i class="icofont-user"></i> admin</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="demo" style="margin-top:80px">
+
+  <div class="demo-row">
+
+    <!-- Sala de chat -->
+    <div>
+      <h2>Sala de mensajes</h2>
+      <div class="x-card" style="padding:0">
+        <div class="chat-content demo-msgs" style="padding:16px">
+
+          <div class="msg">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png"
+                 alt="" style="float:left;margin-right:10px">
+            <strong>Ana</strong> <span class="us-group label-primary">Moderador</span>
+            <span class="x-muted" style="font-size:12px">12:04</span>
+            <div style="clear:both">Hola a todos, ¿cómo va la tarde?</div>
+          </div>
+
+          <div class="msg">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png"
+                 alt="" style="float:left;margin-right:10px">
+            <strong>Carlos</strong> <span class="us-group label-success">Usuario</span>
+            <span class="x-muted" style="font-size:12px">12:05</span>
+            <div style="clear:both">Aquí, probando el tema nuevo 🙂</div>
+          </div>
+
+          <div class="msg system">
+            <i class="icofont-info-circle"></i>
+            <strong>admin</strong> ha bloqueado a <em>pedro</em> por incumplir las normas.
+          </div>
+
+          <div class="msg">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png"
+                 alt="" style="float:left;margin-right:10px">
+            <strong>Lucía</strong> <span class="us-group label-warning">Operador</span>
+            <span class="x-muted" style="font-size:12px">12:07</span>
+            <div style="clear:both">El modo oscuro se agradece de noche.</div>
+          </div>
+
+          <div class="x-empty">
+            <i class="icofont-chat"></i>
+            No hay más mensajes en esta sala.
+          </div>
+
+        </div>
+
+        <div style="padding:12px;border-top:1px solid var(--x-border);display:flex;gap:8px">
+          <input class="form-control" placeholder="Escribe un mensaje..." style="flex:1">
+          <button class="btn btn-primary">Enviar</button>
+        </div>
+      </div>
+
+      <h2>Estado</h2>
+      <div class="x-card">
+        <p style="margin:0">
+          Conexión: <span id="xconect">On</span>
+          &nbsp;·&nbsp; <span class="user-online"></span> conectado
+          &nbsp;·&nbsp; <span class="x-offline">sin conexión</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Panel lateral -->
+    <div>
+      <h2>Usuarios en línea</h2>
+      <div class="x-card" style="padding:8px">
+        <ul class="user-list" style="list-style:none;margin:0;padding:0">
+          <li style="display:flex;align-items:center;gap:10px">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png" alt="">
+            <span style="flex:1">Ana</span>
+            <span class="user-online"></span>
+          </li>
+          <li style="display:flex;align-items:center;gap:10px">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png" alt="">
+            <span style="flex:1">Carlos</span>
+            <span class="user-online"></span>
+          </li>
+          <li style="display:flex;align-items:center;gap:10px">
+            <img class="user-thumb thumb-44" src="storage/public/avatars/44/default.png" alt="">
+            <span style="flex:1">Lucía</span>
+            <span class="status-online is-offline"></span>
+          </li>
+        </ul>
+      </div>
+
+      <h2>Formulario</h2>
+      <div class="x-card">
+        <label for="demo-nick">Usuario</label>
+        <input id="demo-nick" class="form-control" placeholder="Tu nombre">
+        <div class="has-error" style="margin-top:12px">
+          <label for="demo-pass">Contraseña</label>
+          <input id="demo-pass" class="form-control" type="password" value="123">
+          <span class="help-block">La contraseña debe tener 6 caracteres mínimo.</span>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:8px">
+          <button class="btn btn-primary">Guardar</button>
+          <button class="btn btn-default">Cancelar</button>
+          <button class="btn btn-danger">Borrar</button>
+          <button class="btn btn-primary" disabled>Desactivado</button>
+        </div>
+      </div>
+
+      <h2>Ranking</h2>
+      <div class="x-card" style="padding:0">
+        <table class="table table-striped table-hover" style="margin:0">
+          <thead>
+            <tr><th>#</th><th>Usuario</th><th>Mensajes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>Ana</td><td>4 210</td></tr>
+            <tr><td>2</td><td>Carlos</td><td>3 874</td></tr>
+            <tr><td>3</td><td>Lucía</td><td>2 991</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <h2>Ancho completo</h2>
+  <div class="x-card">
+    <p style="margin:0">Texto principal sobre superficie.
+       <span class="x-muted">Texto secundario, para datos de apoyo.</span></p>
+    <p style="margin:12px 0 0">
+      <a href="preview-panel.html">Ver el panel de administración →</a>
+    </p>
+  </div>
+
+</div>
+
+<script src="assets/js/theme.js"></script>
+</body>
+</html>

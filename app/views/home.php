@@ -26,9 +26,11 @@
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/dataTables.bootstrap.min.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/fonts/open_sans/open-sans.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v4/main.css') ?>" />
+		<!-- Capa de tema v5: se carga DESPUÉS de main.css y sólo redefine
+		     color, tipografía, radios y sombras. No cambia la estructura. -->
+		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v5/theme.css') ?>" />
         <link rel="stylesheet" type="text/css" href="<?= xc_url('assets/css/cookieconsent.min.css') ?>" /> 
         <link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/notifIt.css') ?>">
-	    <script type="text/javascript"> window.onunload = window.onbeforeunload = function(){ return ""; }; </script>
 		<style>
 			table.dataTable thead .sorting:after {
 			    opacity: 1;
@@ -40,6 +42,21 @@
  <script>
 /* Base pública del sitio: la inyecta index.php. */
 window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this.base + '/' + String(p).replace(/^\/+/, ''); } };
+
+/* Token CSRF de la sesión. Se manda con cada petición al gateway para que
+   otra web no pueda reutilizar la sesión abierta del usuario. */
+window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token() : '') ?>;
+
+/* Tema, ANTES de pintar: si se espera al DOMContentLoaded, quien tenga el
+   modo oscuro guardado ve un destello blanco en cada carga. */
+(function () {
+    try {
+        var t = localStorage.getItem('xc-theme');
+        if (t === 'dark' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+        }
+    } catch (e) { /* localStorage bloqueado: se queda en automático */ }
+})();
 </script>
 </head>
 
@@ -69,6 +86,12 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
 					</ul> <!-- -->
 					<div class="pull-right">
 						<ul class="nav navbar-nav navbar-right">
+							<li>
+								<a href="#" id="xc-theme-toggle" class="xc-theme-toggle" role="button"
+								   title="Cambiar tema" aria-label="Cambiar tema">
+									<i class="icofont-ui-theme"></i>
+								</a>
+							</li>
 							<li id="cntonline" class="hidden-sm usonline">
 								<a role="button">
 									<i class="icofont-users-alt-2" style="margin-right: -2px;"></i><span style="margin-top: -5px;" class="badge bg14">Online </span>
@@ -1299,11 +1322,24 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
        <div id="call" style="display:none;position:absolute;left:61.20%;bottom:110px;"></div>
 		<div id="sound"></div>
 		<a id="view_avatar" class="zoom" style="display: none;" href=""></a>
-	</body>	
 	<script>
-		console.log("%c%s","color:red;background:yellow;font-size:30px;","ADVERTENCIA");
-		console.log("%c%s","color:black;font-size:18px;","-Esta funcion del navegador esta pensada para desarrolladores. Si alguien te indico que copiaras y pegaras algo aqui para habilitar una funcion del chat o para hackear la cuenta de alguien, se trata de un fraude. Si lo haces, esta persona podra acceder a tu cuenta.");
-	</script>	
+		/*
+		 * Aviso anti-self-XSS (intencionado, no es un error).
+		 * Desaconseja pegar codigo de terceros en la consola: el patron habitual
+		 * de los ataques de "paste this in the console". Se usa console.warn para
+		 * que aparezca con el icono de advertencia y no se confunda con un fallo.
+		 */
+		(function () {
+			var estilo = 'color:#f0ad4e;font-weight:bold;font-size:20px;';
+			console.warn('%cADVERTENCIA', estilo);
+			console.warn(
+				'Esta funcion del navegador esta pensada para desarrolladores. ' +
+				'Si alguien te indico que copiaras y pegaras algo aqui para habilitar ' +
+				'una funcion del chat o para hackear la cuenta de alguien, se trata de ' +
+				'un fraude. Si lo haces, esta persona podra acceder a tu cuenta.'
+			);
+		})();
+	</script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/jquery-3.4.1.min.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/jquery.min.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/bootstrap.min.js') ?>"></script>
@@ -1356,9 +1392,12 @@ window.cookieconsent.initialise({
 
 </script> 
 <script type="text/javascript" src="<?= xc_url('assets/plugins/alertify/alertify.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_url('assets/js/theme.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_url('assets/js/a11y.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/main.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/ajax.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/funciones.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/staff.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/audio.js') ?>"></script>
+</body>
 </html>

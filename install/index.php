@@ -8,6 +8,11 @@ require_once XC_ROOT . '/app/lib/helpers.php';
 
 if (!empty($_POST['install'])) {
 	$token = crear_newpass();
+	// En PHP 8 mysqli lanza excepciones por defecto: sin esto, un host o una
+	// contraseña incorrectos dan error fatal en vez de un aviso del asistente.
+	if (function_exists('mysqli_report')) {
+	    mysqli_report(MYSQLI_REPORT_OFF);
+	}
 	$mysqli = @new mysqli($_POST['sql_host'], $_POST['sql_user'], $_POST['sql_pass'], $_POST['sql_name']);
    if (mysqli_connect_errno()) {
        $ServerErrors[] = "Imposible conectar con MySQL: " . $mysqli->connect_error;
@@ -47,20 +52,14 @@ $site_info= "Tu Comunidad Favorita";
 $adm_token= "'.$token.'";
 ?>';
 $success = '';
-$new_htaccess = file_get_contents(XC_ROOT . '/install/htaccess.txt');
-$adm_folder ="xc_admin";
-if(is_dir($adm_folder)){
-rename($adm_folder,"xc_".$token."_admin");
-$config_ht = str_replace($adm_folder, "xc_".$token."_admin", $new_htaccess);
-} else {
-rename("xc_".$adm_token."_admin","xc_".$token."_admin");
-$config_ht = str_replace($adm_folder, "xc_".$token."_admin", $new_htaccess);
-}
+// El instalador NO toca el .htaccess.
+//
+// Antes lo sobrescribía con install/htaccess.txt, la plantilla de la version
+// 4.1.1: rutas a xc_clases/, home.php, admin.php y ErrorDocument con rutas
+// absolutas. Ejecutar /instalar dejaba el enrutado destrozado y sin forma de
+// recuperarlo salvo a mano. El unico .htaccess que hay es el del repositorio.
 $config_file = file_put_contents($config_file_name, $file_content);
 $settings_file = file_put_contents($settings_file_name, $file_content_settings);
-$fp = fopen('.htaccess', "w");
-fwrite($fp, $config_ht);
-fclose($fp);
 
 if ($config_file && $settings_file) {
 	//Vaciar datos anteriores de la bd
@@ -76,7 +75,7 @@ if ($config_file && $settings_file) {
     $sql = file_get_contents(XC_ROOT . "/install/schema.sql");
 
     //set admin information to database
-    $now = date("d-m-Y H:i:s a");
+    $now = date("Y-m-d H:i:s");
 
     $sql = str_replace('{email_admin}', $_POST['admin_email'], $sql);
     $sql = str_replace('{admin_password}', password_hash($_POST['admin_password'], PASSWORD_DEFAULT), $sql); 
@@ -94,7 +93,7 @@ if ($config_file && $settings_file) {
     //unlink(XC_ROOT . '/install/schema.sql'); 
     
 	//chmod upload folder
-    @chmod(XC_ROOT . "/storage/public", 0777);
+    @chmod(XC_ROOT . "/storage/public", 0755);
     
 
     $success = 'Sitio configurado correctamente, espere..';

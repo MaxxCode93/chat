@@ -1,0 +1,862 @@
+/*!
+ * CyberOne v5 — capa de tema
+ * ----------------------------------------------------------------------
+ * Este archivo se carga DESPUÉS de assets/css/v4/main.css y no lo sustituye.
+ *
+ * Por qué una capa y no un rediseño desde cero: main.css tiene 2.898 líneas y
+ * el HTML del chat (app/views/home.php, 1.381 líneas) está lleno de clases de
+ * Bootstrap 3 combinadas con reglas propias. Reescribir eso de golpe significa
+ * romper la sala de mensajes, las listas, los modales y los formularios el
+ * mismo día. Una capa permite cambiar la identidad visual (color, tipografía,
+ * radios, sombras, espaciado) sin tocar la estructura, y se puede revertir
+ * quitando una etiqueta <link>.
+ *
+ * Todo se define con variables CSS para que el modo oscuro sea un cambio de
+ * valores y no una segunda copia de las reglas.
+ * ----------------------------------------------------------------------
+ */
+
+@charset "utf-8";
+
+/* ====================================================================== */
+/* 1. Tokens                                                              */
+/* ====================================================================== */
+
+:root {
+  /* Marca: azul profundo con acento cian, legible sobre blanco y sobre
+     negro. El verde de la v4 (#00c292) se mantiene como color de éxito. */
+  --x-bg:            #f4f6fb;
+  --x-surface:       #ffffff;
+  --x-surface-2:     #eef1f7;
+  --x-border:        #dfe4ee;
+  --x-text:          #1c2436;
+  --x-text-soft:     #5c6679;
+  --x-text-muted:    #8b95a8;
+
+  --x-brand:         #2563eb;
+  --x-brand-dark:    #1d4ed8;
+  --x-brand-soft:    #e8efff;
+  --x-accent:        #06b6d4;
+  --x-success:       #00a97f;
+  --x-warning:       #d97706;
+  --x-danger:        #dc2626;
+
+  --x-radius:        12px;
+  --x-radius-sm:     8px;
+  --x-radius-pill:   999px;
+
+  --x-shadow-sm:     0 1px 2px rgba(16, 24, 40, .06),
+                     0 1px 3px rgba(16, 24, 40, .10);
+  --x-shadow:        0 4px 6px -1px rgba(16, 24, 40, .08),
+                     0 10px 24px -4px rgba(16, 24, 40, .10);
+  --x-shadow-lg:     0 12px 32px -8px rgba(16, 24, 40, .18);
+
+  --x-ring:          0 0 0 3px rgba(37, 99, 235, .28);
+
+  /* Escala de espaciado. 4px de base: los valores raros de la v4 (7px, 13px)
+     se normalizan a estos al pasar por la capa. */
+  --x-space-1: 4px;
+  --x-space-2: 8px;
+  --x-space-3: 12px;
+  --x-space-4: 16px;
+  --x-space-5: 24px;
+  --x-space-6: 32px;
+
+  --x-font: "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --x-font-display: "Viga", "Roboto", "Segoe UI", Arial, sans-serif;
+
+  --x-header-h: 56px;
+  --x-transition: 160ms cubic-bezier(.4, 0, .2, 1);
+}
+
+/* Modo oscuro: mismos nombres, otros valores. Se activa por preferencia del
+   sistema o a mano con data-theme="dark" en <html> (lo pone main.js y lo
+   recuerda en localStorage). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --x-bg:          #0f1522;
+    --x-surface:     #171f2f;
+    --x-surface-2:   #1f2939;
+    --x-border:      #2b3648;
+    --x-text:        #e8ecf4;
+    --x-text-soft:   #a7b1c2;
+    --x-text-muted:  #7b8698;
+
+    --x-brand:       #5b8cff;
+    --x-brand-dark:  #3f74f0;
+    --x-brand-soft:  #1b2a4a;
+    --x-accent:      #22d3ee;
+
+    --x-shadow-sm:   0 1px 2px rgba(0, 0, 0, .4);
+    --x-shadow:      0 4px 16px rgba(0, 0, 0, .45);
+    --x-shadow-lg:   0 16px 40px rgba(0, 0, 0, .55);
+    --x-ring:        0 0 0 3px rgba(91, 140, 255, .35);
+  }
+}
+
+:root[data-theme="dark"] {
+  --x-bg:          #0f1522;
+  --x-surface:     #171f2f;
+  --x-surface-2:   #1f2939;
+  --x-border:      #2b3648;
+  --x-text:        #e8ecf4;
+  --x-text-soft:   #a7b1c2;
+  --x-text-muted:  #7b8698;
+
+  --x-brand:       #5b8cff;
+  --x-brand-dark:  #3f74f0;
+  --x-brand-soft:  #1b2a4a;
+  --x-accent:      #22d3ee;
+
+  --x-shadow-sm:   0 1px 2px rgba(0, 0, 0, .4);
+  --x-shadow:      0 4px 16px rgba(0, 0, 0, .45);
+  --x-shadow-lg:   0 16px 40px rgba(0, 0, 0, .55);
+  --x-ring:        0 0 0 3px rgba(91, 140, 255, .35);
+}
+
+/* ====================================================================== */
+/* 2. Base                                                                */
+/* ====================================================================== */
+
+body {
+  font-family: var(--x-font);
+  background: var(--x-bg);
+  color: var(--x-text);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--x-font-display);
+  color: var(--x-text);
+  letter-spacing: -.01em;
+}
+
+a {
+  color: var(--x-brand);
+  transition: color var(--x-transition);
+}
+
+a:hover,
+a:focus {
+  color: var(--x-brand-dark);
+  text-decoration: none;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--x-border);
+  margin: var(--x-space-5) 0;
+}
+
+/* Accesibilidad: el foco tiene que verse SIEMPRE. La v4 lo quitaba en varios
+   controles, lo que deja el chat inutilizable con teclado. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--x-brand);
+  outline-offset: 2px;
+  box-shadow: var(--x-ring);
+}
+
+/* Respeta a quien pide menos movimiento en el sistema. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ====================================================================== */
+/* 3. Barra superior                                                      */
+/* ====================================================================== */
+
+.navbar.navbar-default {
+  background: var(--x-surface);
+  border: 0;
+  border-bottom: 1px solid var(--x-border);
+  box-shadow: var(--x-shadow-sm);
+  min-height: var(--x-header-h);
+  margin-bottom: 0;
+  z-index: 1030;
+}
+
+.navbar.navbar-default .navbar-brand {
+  color: var(--x-text);
+  font-family: var(--x-font-display);
+  font-size: 20px;
+  height: var(--x-header-h);
+  line-height: calc(var(--x-header-h) - 2px);
+  padding: 0 var(--x-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--x-space-2);
+}
+
+.navbar.navbar-default .navbar-brand i,
+.navbar.navbar-default .navbar-brand .icofont-speech-comments {
+  color: var(--x-brand) !important;
+  font-size: 22px;
+}
+
+.navbar-default .navbar-nav > li > a {
+  color: var(--x-text-soft);
+  height: var(--x-header-h);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--x-space-3);
+  font-weight: 500;
+  transition: background var(--x-transition), color var(--x-transition);
+}
+
+.navbar-default .navbar-nav > li > a:hover,
+.navbar-default .navbar-nav > li > a:focus,
+.navbar-default .navbar-nav > .open > a {
+  background: var(--x-surface-2) !important;
+  color: var(--x-brand) !important;
+}
+
+.navbar-form {
+  border: 0;
+  box-shadow: none;
+  margin: var(--x-space-2) var(--x-space-3);
+}
+
+/* Buscador de usuarios */
+.navbar-search,
+input.navbar-search {
+  background: var(--x-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--x-radius-pill);
+  color: var(--x-text);
+  height: 36px;
+  padding: 0 var(--x-space-4);
+  min-width: 200px;
+  transition: background var(--x-transition), border-color var(--x-transition);
+}
+
+.navbar-search::placeholder {
+  color: var(--x-text-muted);
+}
+
+.navbar-search:focus {
+  background: var(--x-surface);
+  border-color: var(--x-brand);
+  outline: none;
+}
+
+/* ====================================================================== */
+/* 4. Tarjetas y paneles                                                  */
+/* ====================================================================== */
+
+.panel,
+.card,
+.well {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-sm);
+  color: var(--x-text);
+}
+
+.panel-heading {
+  background: transparent !important;
+  border-bottom: 1px solid var(--x-border);
+  border-radius: var(--x-radius) var(--x-radius) 0 0 !important;
+  color: var(--x-text);
+  font-weight: 600;
+  padding: var(--x-space-3) var(--x-space-4);
+}
+
+.panel-body {
+  padding: var(--x-space-4);
+}
+
+.panel-footer {
+  background: var(--x-surface-2);
+  border-top: 1px solid var(--x-border);
+  border-radius: 0 0 var(--x-radius) var(--x-radius);
+}
+
+/* Los dropdowns de la v4 se cortaban por bordes redondeados y sombras
+   encadenadas; aquí se abren con una sombra limpia. */
+.dropdown-menu {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow);
+  padding: var(--x-space-1);
+  margin-top: var(--x-space-2);
+}
+
+.dropdown-menu > li > a {
+  border-radius: var(--x-radius-sm);
+  color: var(--x-text);
+  padding: var(--x-space-2) var(--x-space-3);
+  transition: background var(--x-transition);
+}
+
+.dropdown-menu > li > a:hover,
+.dropdown-menu > li > a:focus {
+  background: var(--x-brand-soft);
+  color: var(--x-brand);
+}
+
+.dropdown-menu .divider {
+  background: var(--x-border);
+  margin: var(--x-space-1) 0;
+}
+
+.dropdown-widget-header {
+  border-bottom: 1px solid var(--x-border);
+  color: var(--x-text);
+  font-weight: 600;
+  padding: var(--x-space-3) var(--x-space-4);
+}
+
+.dropdown-widget-body {
+  padding: var(--x-space-3);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* ====================================================================== */
+/* 5. Botones                                                             */
+/* ====================================================================== */
+
+.btn {
+  border-radius: var(--x-radius-sm);
+  border-width: 1px;
+  font-weight: 500;
+  padding: 7px 14px;
+  transition: transform var(--x-transition), box-shadow var(--x-transition),
+              background var(--x-transition), border-color var(--x-transition);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary,
+.btn-primary:focus {
+  background: var(--x-brand);
+  border-color: var(--x-brand);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--x-brand-dark);
+  border-color: var(--x-brand-dark);
+  box-shadow: var(--x-shadow-sm);
+}
+
+.btn-default {
+  background: var(--x-surface);
+  border-color: var(--x-border);
+  color: var(--x-text);
+}
+
+.btn-default:hover,
+.btn-default:focus {
+  background: var(--x-surface-2);
+  border-color: var(--x-border);
+  color: var(--x-text);
+}
+
+.btn-danger {
+  background: var(--x-danger);
+  border-color: var(--x-danger);
+}
+
+.btn-success {
+  background: var(--x-success);
+  border-color: var(--x-success);
+}
+
+.btn[disabled],
+.btn.disabled,
+fieldset[disabled] .btn {
+  opacity: .55;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Botones de icono de la barra superior (notificaciones, avisos...). */
+.btn-icon {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--x-radius-pill);
+  color: var(--x-text-soft);
+  display: inline-flex;
+  height: 38px;
+  width: 38px;
+  justify-content: center;
+  transition: background var(--x-transition), color var(--x-transition);
+}
+
+.btn-icon:hover,
+.btn-icon:focus {
+  background: var(--x-surface-2);
+  color: var(--x-brand);
+}
+
+/* Insignia de contador sobre el icono de notificaciones. */
+.badge,
+.label {
+  border-radius: var(--x-radius-pill);
+  font-weight: 600;
+  font-size: 11px;
+  padding: 2px 7px;
+}
+
+.label-primary,
+.badge-primary {
+  background: var(--x-brand);
+}
+
+/* ====================================================================== */
+/* 6. Formularios                                                         */
+/* ====================================================================== */
+
+.form-control {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-sm);
+  box-shadow: none;
+  color: var(--x-text);
+  font-size: 15px;
+  height: 40px;
+  padding: 8px var(--x-space-3);
+  transition: border-color var(--x-transition), box-shadow var(--x-transition),
+              background var(--x-transition);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 90px;
+}
+
+.form-control::placeholder {
+  color: var(--x-text-muted);
+}
+
+.form-control:focus {
+  background: var(--x-surface);
+  border-color: var(--x-brand);
+  box-shadow: var(--x-ring);
+  color: var(--x-text);
+}
+
+/* Bootstrap 3 pinta el borde de error con !important y sin radio: aquí se
+   mantiene el aviso pero con el mismo lenguaje visual. */
+.has-error .form-control,
+.form-control.has-error {
+  border-color: var(--x-danger) !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .15) !important;
+}
+
+.help-block {
+  color: var(--x-text-muted);
+  font-size: 13px;
+}
+
+.has-error .help-block {
+  color: var(--x-danger);
+}
+
+label {
+  color: var(--x-text-soft);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+/* Interruptores tipo iOS (switchery). El color por defecto era naranja. */
+.switchery small {
+  border-radius: var(--x-radius-pill);
+}
+
+.switchery > small {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+}
+
+/* ====================================================================== */
+/* 7. Zona de mensajes                                                    */
+/* ====================================================================== */
+
+/* El contenedor de la sala. La v4 lo dejaba con fondo blanco plano y sin
+   límite claro; aquí gana un fondo propio y separación del resto. */
+.chat-content,
+.messages,
+#messages,
+#chat-messages {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-sm);
+}
+
+/* Cada mensaje. Se apuntan las clases que usa el generador de la v4
+   (write_msg construye el HTML desde el servidor) y las del CSS antiguo. */
+.msg,
+.message,
+.chat-message,
+.media.msg {
+  border-radius: var(--x-radius-sm);
+  padding: var(--x-space-2) var(--x-space-3);
+  transition: background var(--x-transition);
+}
+
+.msg:hover,
+.message:hover,
+.chat-message:hover {
+  background: var(--x-surface-2);
+}
+
+/* Mensajes del sistema: antes se confundían con los de usuarios. */
+.msg.system,
+.message.system,
+.system-msg {
+  background: var(--x-brand-soft);
+  color: var(--x-brand-dark);
+  font-style: normal;
+  border-left: 3px solid var(--x-brand);
+  border-radius: var(--x-radius-sm);
+  padding: var(--x-space-2) var(--x-space-3);
+}
+
+/* Distintivo de rango: el color ya lo pone el servidor según user_group;
+   aquí sólo se unifica la forma para que no baile entre mensajes. */
+.msg .rank,
+.message .rank,
+span.user-group,
+.us-group {
+  border-radius: var(--x-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  display: inline-block;
+}
+
+/* ====================================================================== */
+/* 8. Lista de usuarios                                                   */
+/* ====================================================================== */
+
+.user-list,
+.users-list,
+.online-users {
+  background: var(--x-surface);
+  border-radius: var(--x-radius);
+}
+
+.user-list li,
+.users-list li,
+.online-users li {
+  border-radius: var(--x-radius-sm);
+  padding: var(--x-space-2) var(--x-space-3);
+  transition: background var(--x-transition);
+}
+
+.user-list li:hover,
+.users-list li:hover,
+.online-users li:hover {
+  background: var(--x-surface-2);
+}
+
+/* Punto de estado: verde conectado, gris ausente. La v4 usaba un cuadrado
+   de 6px; un círculo se lee mejor a tamaño pequeño. */
+.user-online,
+.status-online {
+  border-radius: 50%;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+
+.user-online,
+.status-online.is-online {
+  background: var(--x-success);
+  box-shadow: 0 0 0 3px rgba(0, 169, 127, .18);
+}
+
+.status-online.is-offline {
+  background: var(--x-text-muted);
+  box-shadow: none;
+}
+
+/* ====================================================================== */
+/* 9. Avatares                                                            */
+/* ====================================================================== */
+
+/* La app genera tres tamaños (44, 200, 450). Se redondean todos con el mismo
+   criterio, y el object-fit evita que una foto vertical deforme la lista. */
+img.user-thumb,
+img.avatar,
+.msg img.thumb,
+.user-list img {
+  border-radius: var(--x-radius-pill);
+  object-fit: cover;
+  background: var(--x-surface-2);
+}
+
+img.user-thumb.thumb-44,
+img.avatar.avatar-44 {
+  height: 44px;
+  width: 44px;
+}
+
+img.user-thumb.thumb-200,
+img.avatar.avatar-200 {
+  height: 96px;
+  width: 96px;
+  border-radius: var(--x-radius);
+}
+
+img.user-thumb.thumb-450 {
+  border-radius: var(--x-radius);
+  max-width: 100%;
+  height: auto;
+}
+
+/* ====================================================================== */
+/* 10. Modales y avisos                                                   */
+/* ====================================================================== */
+
+.modal-content {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-lg);
+  color: var(--x-text);
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--x-border);
+  padding: var(--x-space-4) var(--x-space-5);
+}
+
+.modal-header .modal-title {
+  font-family: var(--x-font-display);
+  font-weight: 600;
+}
+
+.modal-header .close {
+  color: var(--x-text-muted);
+  opacity: 1;
+  text-shadow: none;
+}
+
+.modal-header .close:hover {
+  color: var(--x-danger);
+}
+
+.modal-body {
+  padding: var(--x-space-5);
+}
+
+.modal-footer {
+  border-top: 1px solid var(--x-border);
+  padding: var(--x-space-3) var(--x-space-5);
+}
+
+.modal-backdrop.in {
+  opacity: .55;
+}
+
+/* alertify (avisos del chat). Los diálogos heredaban el tema blanco fijo y
+   en modo oscuro quedaban ilegibles. */
+.alertify .ajs-dialog,
+.alertify .ajs-header,
+.alertify .ajs-body,
+.alertify .ajs-footer {
+  background: var(--x-surface);
+  color: var(--x-text);
+  border-color: var(--x-border);
+}
+
+.alertify .ajs-header {
+  border-bottom: 1px solid var(--x-border);
+  font-family: var(--x-font-display);
+}
+
+.alertify .ajs-footer {
+  border-top: 1px solid var(--x-border);
+}
+
+.alertify .ajs-button {
+  border-radius: var(--x-radius-sm);
+  font-weight: 500;
+}
+
+.alertify .ajs-button.ajs-ok {
+  background: var(--x-brand);
+  border-color: var(--x-brand);
+  color: #fff;
+}
+
+/* ====================================================================== */
+/* 11. Tablas                                                             */
+/* ====================================================================== */
+
+.table > thead > tr > th {
+  border-bottom: 2px solid var(--x-border);
+  color: var(--x-text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+.table > tbody > tr > td,
+.table > tbody > tr > th,
+.table > tfoot > tr > td {
+  border-top: 1px solid var(--x-border);
+  padding: var(--x-space-3);
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) {
+  background: var(--x-surface-2);
+}
+
+.table-hover > tbody > tr:hover {
+  background: var(--x-brand-soft);
+}
+
+/* dataTables pinta sus propios controles: se alinean con el tema. */
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-sm);
+  color: var(--x-text);
+  padding: 4px var(--x-space-2);
+}
+
+/* ====================================================================== */
+/* 12. Utilidades propias                                                 */
+/* ====================================================================== */
+
+.x-card {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-sm);
+  padding: var(--x-space-4);
+}
+
+.x-muted {
+  color: var(--x-text-muted);
+}
+
+.x-empty {
+  color: var(--x-text-muted);
+  text-align: center;
+  padding: var(--x-space-6) var(--x-space-4);
+  font-size: 14px;
+}
+
+.x-empty i {
+  display: block;
+  font-size: 32px;
+  margin-bottom: var(--x-space-2);
+  opacity: .5;
+}
+
+/* Texto sólo para lectores de pantalla. Se usa para la región viva de avisos
+   (assets/js/a11y.js): el texto tiene que estar en el DOM y accesible, pero no
+   ocupar sitio. Con display:none los lectores NO lo leen, por eso se recorta. */
+.x-sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Aviso de "sin conexión" del chat. Antes era un "Off" en texto plano. */
+.x-offline {
+  background: var(--x-danger);
+  border-radius: var(--x-radius-pill);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+}
+
+/* ====================================================================== */
+/* 13. Móvil                                                              */
+/* ====================================================================== */
+
+@media (max-width: 767px) {
+  body {
+    font-size: 15px;
+    margin-top: 52px;
+  }
+
+  .navbar.navbar-default {
+    min-height: 52px;
+  }
+
+  .navbar.navbar-default .navbar-brand {
+    height: 52px;
+    line-height: 50px;
+    font-size: 18px;
+  }
+
+  .navbar-search,
+  input.navbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* En pantalla pequeña los márgenes fijos de la v4 dejaban el hilo de
+     mensajes con ~250px útiles. */
+  .modal-body,
+  .modal-header,
+  .modal-footer {
+    padding: var(--x-space-4);
+  }
+
+  .panel-body {
+    padding: var(--x-space-3);
+  }
+}
+
+/* ====================================================================== */
+/* 14. Impresión                                                          */
+/* ====================================================================== */
+
+@media print {
+  .navbar,
+  .dropdown-menu,
+  .modal,
+  .btn-icon,
+  #user-list {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    margin: 0;
+  }
+
+  .msg,
+  .chat-message {
+    break-inside: avoid;
+    border-bottom: 1px solid #ddd;
+  }
+}

@@ -6,6 +6,34 @@
    ------------------------------------------------------------------------ */
 var XC = window.XC || { base: '', url: function (p) { return (this.base + '/' + String(p).replace(/^\/+/, '')); } };
 
+/* ------------------------------------------------------------------------
+   Resolución de endpoints.
+
+   Lo normal es que mod_rewrite esté activo y /gateway sea una ruta limpia.
+   Pero si Apache tiene AllowOverride None (o mod_rewrite apagado) el
+   .htaccess se ignora y /gateway devuelve 404. En ese caso se reescribe la
+   petición a index.php/gateway, que funciona sin reescritura porque
+   DirectoryIndex entrega index.php y PATH_INFO trae la ruta.
+
+   El modo elegido se recuerda durante toda la sesión de la página, así que
+   el coste es un único 404 la primera vez.
+   ------------------------------------------------------------------------ */
+var XC_ROUTE_MODE = 'pretty';   /* 'pretty' | 'fallback' */
+
+/* Token CSRF: lo inyecta la vista en window.XC.csrf. Si no está (por
+   ejemplo una vista antigua sin actualizar), se devuelve cadena vacía y el
+   servidor decide: sólo exige el token a las acciones que lo necesitan. */
+function token_csrf() {
+    return (window.XC && window.XC.csrf) ? window.XC.csrf : '';
+}
+
+function xc_endpoint(nombre) {
+    if (XC_ROUTE_MODE === 'fallback') {
+        return XC.url('index.php/' + String(nombre).replace(/^\/+/, ''));
+    }
+    return XC.url(nombre);
+}
+
 /*
  * CyberOne v4.1.1 Beta
  * Powered By CyberOne
@@ -44,10 +72,21 @@ var cliente = {
 
             $('.xpin').html(-self.ping+self.time);
             
-            if (self.time==self.ping && self.out==false) {
-                cmd.send();
-            } else if (self.ttime==15) {
-                self.ttime=0;
+            /* Con long-polling hay casi siempre una petición en vuelo: el
+               servidor la devuelve en cuanto hay novedades o al agotar la
+               espera, y el propio callback vuelve a llamar a send(). Enviar
+               además por reloj duplicaba peticiones sin traer nada nuevo.
+               El latido se mantiene para el caso de que la petición en vuelo
+               se haya quedado colgada (red caída, proxy que no responde):
+               sin esto, el cliente se quedaría esperando para siempre. */
+            if (self.out == false) {
+                if (self.time == self.ping || self.ttime == 15) {
+                    cmd.send();
+                }
+            } else if (self.time > self.ping + 40) {
+                /* Nada en vuelo ha vuelto en ~45 s: se da por perdida. */
+                self.time = 0;
+                self.out = false;
                 cmd.send();
             }
 
@@ -122,7 +161,10 @@ var cmd = {
 
     proccess: function(w) {
         var data=(w)?w:'';      
-        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx});
+        /* Si no hay nada que enviar, se pide long-polling: el servidor
+           mantiene la petición abierta hasta que haya novedades o agote la
+           espera. Así se dejan de hacer peticiones que sólo reciben "nada". */
+        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf(),lp:(data===''?1:0)});
     },
 
     refresh: function(w) {
@@ -155,7 +197,7 @@ var ajax = {
 
         /* ajax */
         this.exe[a] = $.ajax({
-            url: XC.url('gateway'),
+            url: xc_endpoint('gateway'),
             data: data,
             type: 'post',
             dataType: 'json',
@@ -199,6 +241,15 @@ var ajax = {
                 }
             },
             error : function (e) {
+                /* 404 en /gateway: probablemente el .htaccess no se aplica.
+                   Se cambia a index.php/<ruta> y se reintenta una sola vez. */
+                if (e.status === 404 && XC_ROUTE_MODE === 'pretty') {
+                    XC_ROUTE_MODE = 'fallback';
+                    self.remove(x);
+                    cliente.out = false;
+                    return cmd.send();
+                }
+
                 cliente.error++;
                 self.remove(x);
                 $('#xconect').html("Off");

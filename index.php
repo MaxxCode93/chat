@@ -47,17 +47,35 @@ $routes = [
 // Resolución de la ruta pedida
 // ---------------------------------------------------------------------------
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$uri    = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-$uri    = rawurldecode(str_replace('\\', '/', $uri));
 
-// Quitar la subcarpeta (/chat, /cualquiernombre…) para quedarnos con la ruta lógica
-if (XC_BASE !== '' && strpos($uri, XC_BASE) === 0) {
-    $uri = substr($uri, strlen(XC_BASE));
+// ---------------------------------------------------------------------------
+// Respaldo para instalaciones sin mod_rewrite / sin AllowOverride.
+//
+// Con el .htaccess activo, /chat/gateway llega aquí como /chat/gateway.
+// Sin él, el cliente pide /chat/index.php/gateway y Apache entrega index.php
+// dejando la ruta lógica en PATH_INFO. Ambas formas acaban en el mismo sitio.
+// ---------------------------------------------------------------------------
+$pathInfo = $_SERVER['PATH_INFO'] ?? '';
+
+if ($pathInfo !== '' && trim($pathInfo, '/') !== '') {
+    // PATH_INFO ya es relativo al script: no hay que recortar la subcarpeta
+    $uri = $pathInfo;
+} else {
+    $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+    // Quitar la subcarpeta (/chat, /cualquiernombre…) para la ruta lógica
+    if (XC_BASE !== '' && strpos($uri, XC_BASE) === 0) {
+        $uri = substr($uri, strlen(XC_BASE));
+    }
+
+    // index.php al final de la URL equivale a la portada
+    if ($uri === '/index.php') {
+        $uri = '/';
+    }
 }
+
+$uri = rawurldecode(str_replace('\\', '/', $uri));
 $uri = '/' . trim($uri, '/');
-if ($uri === '/index.php') {
-    $uri = '/';
-}
 
 require_once XC_ROOT . '/app/lib/Router.php';
 

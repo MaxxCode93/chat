@@ -8,9 +8,19 @@ preg_match('/const ACCIONES_ANONIMAS = \[(.*?)\];/s', $src, $m2);
 eval('$pub = [' . $m1[1] . '];');
 eval('$anon = [' . $m2[1] . '];');
 
-// Métodos reales de la clase chat según el archivo
-preg_match_all('/^\s*function\s+([a-zA-Z_]\w*)\s*\(/m', $src, $m3);
-$metodos = $m3[1];
+// Métodos reales de la clase chat.
+// Desde la Fase 3 los métodos no viven en ChatGateway.php: la clase chat se
+// compone con los traits de app/modules/. Hay que mirar los dos sitios o el
+// test se queda sin métodos y marca todo como "sin implementar".
+$fuentes = [$src];
+foreach (glob(dirname(__DIR__) . '/app/modules/*.php') as $modulo) {
+    $fuentes[] = (string) file_get_contents($modulo);
+}
+$metodos = [];
+foreach ($fuentes as $fuente) {
+    preg_match_all('/^\s*function\s+([a-zA-Z_]\w*)\s*\(/m', $fuente, $m3);
+    $metodos = array_merge($metodos, $m3[1]);
+}
 
 echo "Métodos definidos en la clase chat: " . count($metodos) . "\n";
 echo "Acciones en la lista blanca:        " . count($pub) . "\n";
