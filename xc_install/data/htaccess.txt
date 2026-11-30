@@ -1,0 +1,85 @@
+#
+# XenCuba v4.1.1 Beta
+# Powered By Maxwell
+# Correo: carlosmaxwell93@gmail.com
+# 
+
+<Files .htaccess>
+ order allow,deny
+ deny from all
+</Files>
+ 	
+Options All -Indexes
+Options +FollowSymLinks
+RewriteEngine on
+
+# Descomentar para forzar https para que funcione grabar audio
+#RewriteCond %{HTTPS} off
+#RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+RewriteRule ^home$ home.php [NC]
+RewriteRule ^server$ xc_clases/server.php [NC]
+RewriteRule ^save_voice$ xc_clases/save_voice.php [NC]
+RewriteRule ^down_voice$ xc_clases/downvoice.php [NC]
+RewriteRule ^down_file$ downfile.php [NC]
+RewriteRule ^fotoup$ xc_clases/file.php [NC]
+RewriteRule ^data_tables$ xc_static/js/dataTables.json [NC]
+
+RewriteRule ^activation/([a-zA-Z0-9_-]+)$ xc_signup/activation.php?code=$1
+RewriteRule ^activation/([a-zA-Z0-9_-]+)/$ xc_signup/activation.php?code=$1
+
+RewriteRule ^recover/([a-zA-Z0-9_-]+)$ xc_signup/rpass.php?id=$1
+RewriteRule ^recover/([a-zA-Z0-9_-]+)/$ xc_signup/rpass.php?id=$1
+
+RewriteRule ^chk_email/([a-zA-Z0-9_-]+)$ xc_signup/chk_email.php?id=$1
+RewriteRule ^chk_email/([a-zA-Z0-9_-]+)/$ xc_signup/chk_email.php?id=$1
+
+# Admin Zone
+RewriteRule ^login$ xc_admin/auth.php [NC]
+RewriteRule ^escritorio$ admin.php [L]
+RewriteRule ^admin$ admin.php [NC]
+RewriteRule ^banners$ xc_admin/modulos/banner/banner.php [L]
+RewriteRule ^banner_add$ xc_admin/modulos/banner/banner_add.php [L]
+RewriteRule ^banner_del$ xc_admin/modulos/banner/banner_del.php [L]
+
+RewriteRule ^config$ xc_admin/modulos/config/configuration.php [L]
+RewriteRule ^config_site$ xc_admin/modulos/config/config_site.php [L]
+
+RewriteRule ^files$ xc_admin/modulos/files/files.php [L] 
+RewriteRule ^files_delete$ xc_admin/modulos/files/files_delete.php [L] 
+ 
+RewriteRule ^users$ xc_admin/modulos/user/users.php [L]
+RewriteRule ^users_edit$ xc_admin/modulos/user/users_edit.php [L]
+RewriteRule ^users_edit1$ xc_admin/modulos/user/users_edit1.php [L]
+RewriteRule ^users_del_thumb$ xc_admin/modulos/user/del_us_thumb.php [L]
+RewriteRule ^users_delete$ xc_admin/modulos/user/users_delete.php [L]
+RewriteRule ^users_desban$ xc_admin/modulos/user/users_desban.php [L]
+RewriteRule ^ban_users$ xc_admin/modulos/user/users_ban.php [L]
+RewriteRule ^act_view$ xc_admin/modulos/user/user_act_view.php [L] 
+RewriteRule ^act$ xc_admin/modulos/user/user_act.php [L] 
+
+RewriteRule ^adm$ xc_admin/modulos/admin/admin_view.php [L]
+RewriteRule ^adm_del$ xc_admin/modulos/admin/admin_delete.php [L]
+RewriteRule ^acp$ xc_admin/modulos/admin/acp_view.php [L]
+
+RewriteRule ^mail_config$ xc_admin/modulos/admin/mail.php [L]
+RewriteRule ^mail_view$ xc_admin/modulos/mail/mail_view.php [L]
+RewriteRule ^mail_t_edit$ xc_admin/modulos/mail/mail_t_edit.php [L]
+
+RewriteRule ^messages$ xc_admin/modulos/messages/messages.php [L]
+RewriteRule ^message_delete$ xc_admin/modulos/messages/message_delete.php [L]
+RewriteRule ^message_delete_all$ xc_admin/modulos/messages/del_all_mess.php [L]
+
+RewriteRule ^email$ xc_admin/email.php [L]
+RewriteRule ^about$ xc_admin/a_de.php [L] 
+
+# Errores 
+ErrorDocument 400 "<style type='text/css'> body{font-family: sans-serif; background: #fff; } .error_page_btn{display: inline-block; background: whitesmoke; padding: 8px; border-radius: 3px; color: #6b6b6b; text-decoration: none; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.05); transition: background 0.1s , color 0.1s; } .error_page_btn:hover, .error_page_btn:focus{ background: #4a708e; color: #fff; text-decoration: none; } .error_div{ padding: 15px; max-width: 800px; color: #383838; box-shadow: none; border: 1px solid rgba(169, 169, 169, 0.36); } </style> <div align='center' style='margin-top: 150px;margin-bottom: 150px;'> <div class='post error_div' align='center'> <h1><span class='fa fa-exclamation-triangle' style='color: gold;'></span> 400 Bad Request - Invalid URL</h1> <br> <a href='javascript:history.back()' class='error_page_btn'>Regresar</a> </div></div>"
+
+ErrorDocument 401 "<style type='text/css'> body{font-family: sans-serif; background: #fff; } .error_page_btn{display: inline-block; background: whitesmoke; padding: 8px; border-radius: 3px; color: #6b6b6b; text-decoration: none; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.05); transition: background 0.1s , color 0.1s; } .error_page_btn:hover, .error_page_btn:focus{ background: #4a708e; color: #fff; text-decoration: none; } .error_div{ padding: 15px; max-width: 800px; color: #383838; box-shadow: none; border: 1px solid rgba(169, 169, 169, 0.36); } </style> <div align='center' style='margin-top: 150px;margin-bottom: 150px;'> <div class='post error_div' align='center'> <h1><span class='fa fa-exclamation-triangle' style='color: gold;'></span> 401 Not Authorized</h1> <h3>The requested resource requires user authentication</h3><br> <a href='javascript:history.back()' class='error_page_btn'>Regresar</a> </div></div>"
+
+ErrorDocument 403 "<style type='text/css'> body{font-family: sans-serif; background: #fff; } .error_page_btn{display: inline-block; background: whitesmoke; padding: 8px; border-radius: 3px; color: #6b6b6b; text-decoration: none; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.05); transition: background 0.1s , color 0.1s; } .error_page_btn:hover, .error_page_btn:focus{ background: #4a708e; color: #fff; text-decoration: none; } .error_div{ padding: 15px; max-width: 800px; color: #383838; box-shadow: none; border: 1px solid rgba(169, 169, 169, 0.36); } </style> <div align='center' style='margin-top: 150px;margin-bottom: 150px;'> <div class='post error_div' align='center'> <h1><span class='fa fa-exclamation-triangle' style='color: gold;'></span> 403 Acceso Denegado</h1> <h3>Usted no tiene permitido el acceso a esta parte del sitio!</h3><br> <a href='javascript:history.back()' class='error_page_btn'>Regresar</a> </div></div>"
+
+ErrorDocument 404 "<style type='text/css'> body{font-family: sans-serif; background: #fff; } .error_page_btn{display: inline-block; background: whitesmoke; padding: 8px; border-radius: 3px; color: #6b6b6b; text-decoration: none; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.05); transition: background 0.1s , color 0.1s; } .error_page_btn:hover, .error_page_btn:focus{ background: #4a708e; color: #fff; text-decoration: none; } .error_div{ padding: 15px; max-width: 800px; color: #383838; box-shadow: none; border: 1px solid rgba(169, 169, 169, 0.36); } </style> <div align='center' style='margin-top: 150px;margin-bottom: 150px;'> <div class='post error_div' align='center'> <h1><span class='fa fa-exclamation-triangle' style='color: gold;'></span> 404 Pagina No Encontrada</h1> <h3>La pagina que buscas no existe en nuestro sitio!</h3><br> <a href='javascript:history.back()' class='error_page_btn'>Regresar</a> </div></div>"
+
+ErrorDocument 500 "<style type='text/css'> body{font-family: sans-serif; background: #fff; } .error_page_btn{display: inline-block; background: whitesmoke; padding: 8px; border-radius: 3px; color: #6b6b6b; text-decoration: none; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.05); transition: background 0.1s , color 0.1s; } .error_page_btn:hover, .error_page_btn:focus{ background: #4a708e; color: #fff; text-decoration: none; } .error_div{ padding: 15px; max-width: 800px; color: #383838; box-shadow: none; border: 1px solid rgba(169, 169, 169, 0.36); } </style> <div align='center' style='margin-top: 150px;margin-bottom: 150px;'> <div class='post error_div' align='center'> <h1><span class='fa fa-exclamation-triangle' style='color: gold;'></span> 500 Internal Server</h1> <h3>Sorry ,There is a problem with the resource you are looking for,<br>And it cannot be displayed</h3><br> <a href='javascript:history.back()' class='error_page_btn'>Regresar</a> </div></div>"
