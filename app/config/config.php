@@ -42,6 +42,29 @@ if (!defined('XC_PASSWORD_ALGO')) {
     unset($xc_argon2);
 }
 
+// --- Long-polling (Fase 4) ------------------------------------------------
+//
+// Cuánto puede quedarse esperando una petición del chat a que haya novedades.
+//
+// 0 desactiva el long-polling por completo y deja el comportamiento anterior
+// (preguntar cada 5 s aunque no haya nada). Es la salida de emergencia si un
+// hosting corta las peticiones largas: PHP-FPM con request_terminate_timeout,
+// un proxy con timeout bajo o un hosting compartido que no permite dormir.
+//
+// 20 s es el valor por defecto porque está por debajo del timeout típico de
+// proxies (30-60 s) y del de PHP (30 s), y reduce las peticiones en reposo a
+// una cuarta parte. Por encima de 25 s no se acepta: el gateway lo recorta.
+if (!defined('XC_LONGPOLL_MS')) {
+    define('XC_LONGPOLL_MS', 20000);
+}
+
+// Cada cuánto se mira si hay comandos nuevos mientras se espera. Bajarlo hace
+// la respuesta más inmediata y sube las consultas por segundo; 500 ms es el
+// equilibrio. El gateway lo limita al rango 100-2000.
+if (!defined('XC_LONGPOLL_STEP_MS')) {
+    define('XC_LONGPOLL_STEP_MS', 500);
+}
+
 // --- Sesión ---------------------------------------------------------------
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

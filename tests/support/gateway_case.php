@@ -209,6 +209,13 @@ $_POST = [
     'csrf' => $csrf,
 ];
 
+// __longpoll activa la espera con un tope corto, para probarla sin que el
+// test tarde 20 s. El tope se recorta en el gateway a 25 s como mucho.
+if (isset($extra['__lp_ms'])) {
+    define('XC_LONGPOLL_MS', (int) $extra['__lp_ms']);
+    $_POST['lp'] = 1;
+}
+
 // La sesión se deja ABIERTA a propósito.
 //
 // config.php sólo llama a session_start() si no hay sesión activa. Con la

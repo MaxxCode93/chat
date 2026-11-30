@@ -72,10 +72,21 @@ var cliente = {
 
             $('.xpin').html(-self.ping+self.time);
             
-            if (self.time==self.ping && self.out==false) {
-                cmd.send();
-            } else if (self.ttime==15) {
-                self.ttime=0;
+            /* Con long-polling hay casi siempre una petición en vuelo: el
+               servidor la devuelve en cuanto hay novedades o al agotar la
+               espera, y el propio callback vuelve a llamar a send(). Enviar
+               además por reloj duplicaba peticiones sin traer nada nuevo.
+               El latido se mantiene para el caso de que la petición en vuelo
+               se haya quedado colgada (red caída, proxy que no responde):
+               sin esto, el cliente se quedaría esperando para siempre. */
+            if (self.out == false) {
+                if (self.time == self.ping || self.ttime == 15) {
+                    cmd.send();
+                }
+            } else if (self.time > self.ping + 40) {
+                /* Nada en vuelo ha vuelto en ~45 s: se da por perdida. */
+                self.time = 0;
+                self.out = false;
                 cmd.send();
             }
 
@@ -150,7 +161,10 @@ var cmd = {
 
     proccess: function(w) {
         var data=(w)?w:'';      
-        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf()});
+        /* Si no hay nada que enviar, se pide long-polling: el servidor
+           mantiene la petición abierta hasta que haya novedades o agote la
+           espera. Así se dejan de hacer peticiones que sólo reciben "nada". */
+        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf(),lp:(data===''?1:0)});
     },
 
     refresh: function(w) {

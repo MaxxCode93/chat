@@ -109,6 +109,33 @@ function handle_interno(): void
     // ----------------------------------------------------------------------
     global $ret, $db, $now, $POST;
 
+    // ----------------------------------------------------------------------
+    // Long-polling (Fase 4).
+    //
+    // Antes, cada cliente preguntaba cada 5 s aunque no hubiera nada nuevo:
+    // 1.000 usuarios conectados son ~200 peticiones por segundo, casi todas
+    // para recibir "no hay nada". Ahora la petición se queda esperando hasta
+    // que aparece un comando para ese usuario o hasta agotar la espera, y el
+    // cliente vuelve a preguntar en el acto.
+    //
+    // Cómo se hace sin bloquear el servidor: no se duerme con sleep() dentro
+    // de la petición (eso ataría un proceso de PHP-FPM por usuario y sería
+    // peor). Se consulta la tabla de comandos, y si no hay nada se espera un
+    // poco y se vuelve a consultar, hasta `XC_LONGPOLL_MS`. El coste por
+    // espera es una consulta ligera por intervalo, no un proceso dormido.
+    //
+    // Sólo se activa si el cliente lo pide con 'lp=1' Y la petición no trae
+    // acciones que ejecutar: si hay algo que hacer, se responde de inmediato
+    // como siempre. Así el arranque, el login y los envíos no se retrasan.
+    // ----------------------------------------------------------------------
+    $longpoll = isset($_POST['lp']) && (int) $_POST['lp'] === 1;
+    $longpollMs = 0;
+    if ($longpoll) {
+        // Tope por configuración: nunca más de lo que aguante el servidor.
+        $longpollMs = (int) (defined('XC_LONGPOLL_MS') ? XC_LONGPOLL_MS : 20000);
+        $longpollMs = max(0, min($longpollMs, 25000));
+    }
+
     $data = isset($_POST['data']) ? (string) $_POST['data'] : '';
 
     // El cliente (assets/js/ajax.js::cmd.send) construye el payload con
@@ -202,6 +229,43 @@ function handle_interno(): void
      $svr = isset($_POST['svr']) ? (int) $_POST['svr'] : 0; 
      $myself=(isset($_SESSION['user_data']))?$_SESSION['user_data']['id']:0; 
      $counter = (isset($_SESSION['counter']))?$_SESSION['counter']:0; 
+
+     // ----------------------------------------------------------------------
+     // Long-polling: si el cliente no ha mandado nada que ejecutar y pide
+     // espera, se sondea la tabla de comandos hasta que haya algo nuevo para
+     // él o se agote el tiempo. Se responde igual que siempre; el cliente no
+     // distingue "hay novedades" de "se agotó la espera", así que no hace
+     // falta tocar el frontend ni el formato de la respuesta.
+     // ----------------------------------------------------------------------
+     if ($longpoll && $longpollMs > 0 && $svr > 0 && $ret === array()) {
+         $limite = microtime(true) + ($longpollMs / 1000);
+         $intervalo = (int) (defined('XC_LONGPOLL_STEP_MS') ? XC_LONGPOLL_STEP_MS : 500);
+         $intervalo = max(100, min($intervalo, 2000));
+
+         do {
+             if ($myself > 0) {
+                 $hay = $db->query(
+                     "SELECT id FROM cmds WHERE (id>$svr AND mfrom<>$myself AND (mdest=0 OR mdest=$myself)) LIMIT 1"
+                 );
+
+                 if ($hay instanceof \mysqli_result || (is_object($hay) && property_exists($hay, 'num_rows'))) {
+                     if ($hay->num_rows > 0) {
+                         break;
+                     }
+                 }
+             }
+
+             // Se suelta la sesión mientras se espera: si no, esta petición
+             // bloquea las demás del mismo usuario. session_write_close es
+             // idempotente y config.php sólo arranca la sesión si hace falta.
+             if (session_status() === PHP_SESSION_ACTIVE) {
+                 session_write_close();
+             }
+
+             usleep($intervalo * 1000);
+         } while (microtime(true) < $limite);
+     }
+
      if ($svr>0){ 
      if ($counter==15) $db->query("DELETE FROM cmds WHERE mtime<".($now-600)); 
      if ($counter==6 || $counter==12) $db->query("UPDATE users SET user_last=$now WHERE id=".$myself); 

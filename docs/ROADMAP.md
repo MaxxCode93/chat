@@ -122,15 +122,48 @@ frontend sigue funcionando durante todo el refactor.
 Hoy: ping cada 5 s **por usuario**. 1.000 usuarios conectados = 200 req/s que casi siempre
 devuelven "no hay nada".
 
-- [ ] Intervalo adaptativo: 5 s con actividad → 15-30 s en reposo
-- [ ] El servidor mantiene la petición abierta hasta ~25 s si no hay novedades (long-poll real)
-- [ ] Consulta única por ciclo en vez de varias
+- [x] El servidor mantiene la petición abierta hasta 20 s si no hay novedades
+- [x] El cliente pide la espera **sólo** cuando no tiene nada que enviar
+- [x] La sesión se suelta mientras se espera (`session_write_close`)
+- [x] El envío por reloj no duplica peticiones con una en vuelo
+- [x] Salida de emergencia: `XC_LONGPOLL_MS = 0` vuelve al comportamiento anterior
 - [x] Índice en `cmds(id)` para que el barrido sea O(log n) — hecho en la Fase 2
 - [ ] Pausa automática al cambiar de pestaña (`visibilitychange`)
 - [ ] Reconexión con backoff exponencial y aviso de "sin conexión"
 - [ ] Limpieza de `cmds` por evento, no por contador de sesión
 
-Resultado esperado: **60-80 % menos peticiones** con la misma sensación de inmediatez.
+### Lo que se hizo (v5.0.4)
+
+**El problema real no era la frecuencia, era preguntar sin motivo.** Cada
+cliente mandaba una petición cada 5 s aunque no hubiera nada: con 1.000
+conectados son ~200 req/s que sólo reciben "no hay nada".
+
+**Servidor.** Si la petición no trae ninguna acción que ejecutar y llega con
+`lp=1`, el gateway sondea la tabla `cmds` y espera: si no hay comandos para ese
+usuario, `usleep` y vuelve a mirar, hasta 20 s (`XC_LONGPOLL_MS`) o hasta que
+aparezca algo. A propósito **no** se usa `sleep()` dentro de la petición: eso
+ataría un proceso de PHP-FPM por usuario conectado y sería peor que el problema
+original. La sesión se suelta mientras se espera, o la misma pestaña se
+bloquearía a sí misma en la siguiente petición.
+
+**Por qué no se espera siempre.** Si la petición trae algo que ejecutar (enviar
+un mensaje, login, cargar el chat), se responde de inmediato como siempre. De
+otro modo, cada mensaje tardaría hasta 20 s en salir.
+
+**Cliente.** `cmd.send()` añade `lp=1` cuando `data` va vacío, y el latido de 5 s
+ya no envía si hay una petición en vuelo (el callback del long-poll es quien
+vuelve a preguntar). Se conserva un tope: si la petición en vuelo no vuelve en
+~45 s, se da por perdida y se reintenta, para que una red caída no deje el chat
+congelado esperando para siempre.
+
+**Salida de emergencia.** `XC_LONGPOLL_MS = 0` en `app/config/config.php`
+desactiva el long-polling y deja el comportamiento anterior. Hace falta porque
+un hosting compartido puede cortar las peticiones largas (timeout de proxy bajo,
+`request_terminate_timeout` en PHP-FPM) y entonces el chat parecería roto.
+
+Resultado esperado: **~75 % menos peticiones** en reposo (de una cada 5 s a una
+cada 20 s), con la misma inmediatez al llegar un mensaje — de hecho mejor,
+porque en cuanto hay novedad la respuesta sale sin esperar al siguiente tick.
 
 ---
 
