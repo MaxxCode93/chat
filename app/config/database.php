@@ -1,27 +1,24 @@
 <?php
-include __DIR__ . "/config.php";
+// +------------------------------------------------------------------------+
+// | @package CyberOne
+// | database.php — compatibilidad.
+// |
+// | Antes abría una SEGUNDA conexión PDO a la misma base de datos, en
+// | paralelo a la mysqli de config.php. Eso significaba dos pooles, dos
+// | juegos de errores y el doble de conexiones por visita.
+// |
+// | Ahora sólo incluye config.php: tanto $db (mysqli) como $conn (el
+// | adaptador con interfaz de PDO) salen de la misma conexión única.
+// |
+// | Este archivo se mantiene porque varios controladores lo incluyen
+// | (AuthActivate, AuthRecover, Admin) y en la Fase 3 se sustituirá por
+// | consultas preparadas de mysqli.
+// +------------------------------------------------------------------------+
 
-// Segunda conexión (PDO). Se mantiene por compatibilidad con el código de
-// los controladores de autenticación y el instalador; en la Fase 1 se unifica en una sola capa.
-try {
-    $conn = new PDO(
-        "mysql:host=$server;dbname=$database;charset=utf8mb4",
-        $username,
-        $password,
-        [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
-} catch (PDOException $e) {
-    error_log('[CyberOne] Conexion PDO fallida: ' . $e->getMessage());
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        http_response_code(503);
-    }
-    exit('Servicio temporalmente no disponible.');
-}
+require_once __DIR__ . '/config.php';
 
-// Ajustes del panel admin
-$config['tpl_name']  = 'style-light';
-$config['tpl_color'] = 'defecto';
+// Ajustes de presentación del panel; el panel nuevo de la Fase 6 los
+// reemplaza por su propio sistema de plantillas.
+$config = $config ?? [];
+$config['tpl_name']  = $config['tpl_name']  ?? 'style-light';
+$config['tpl_color'] = $config['tpl_color'] ?? 'defecto';

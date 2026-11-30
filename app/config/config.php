@@ -14,6 +14,7 @@
 
 require_once XC_ROOT . '/app/lib/Security.php';
 require_once XC_ROOT . '/app/lib/Password.php';
+require_once XC_ROOT . '/app/lib/Database.php';
 
 // --- Algoritmo de hash de contraseñas (Argon2id si el host lo soporta) ----
 if (!defined('XC_PASSWORD_ALGO')) {
@@ -45,29 +46,18 @@ $database = $database ?? (getenv('XC_DB_NAME') !== false ? getenv('XC_DB_NAME') 
 $now = time();
 
 // --- Conexión -------------------------------------------------------------
-$db = @mysqli_connect($server, $username, $password, $database);
-
-if (!$db) {
-    error_log(sprintf(
-        '[CyberOne] Fallo de conexión MySQL: %s (host=%s db=%s)',
-        mysqli_connect_error(),
-        $server,
-        $database
-    ));
-
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        http_response_code(503);
-        header('Content-Type: text/html; charset=utf-8');
-    }
-
-    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
-        . '<title>Servicio no disponible</title></head>'
-        . '<body style="font-family:system-ui,sans-serif;text-align:center;padding:4rem">'
-        . '<h1>Servicio temporalmente no disponible</h1>'
-        . '<p>No se pudo conectar con la base de datos. Inténtalo de nuevo en unos minutos.</p>'
-        . '</body></html>';
-
-    exit;
+// Una sola conexión para todo el proyecto (ver app/lib/Database.php).
+// Las credenciales resueltas arriba se publican como constantes para que la
+// capa de base de datos no tenga que volver a leer config.local.php.
+if (!defined('XC_DB_HOST')) {
+    define('XC_DB_HOST', (string) $server);
+    define('XC_DB_USER', (string) $username);
+    define('XC_DB_PASS', (string) $password);
+    define('XC_DB_NAME', (string) $database);
 }
 
-$db->set_charset('utf8mb4');
+$db = Database::connection($server, $username, $password, $database);
+
+// Alias histórico: el código PDO antiguo (auth, admin) sigue usando $conn.
+// En la Fase 3 se migra a consultas preparadas de mysqli.
+$conn = Database::pdo();

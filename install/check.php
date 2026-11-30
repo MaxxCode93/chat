@@ -192,6 +192,119 @@ if (is_file($root . '/storage/INSTALL_YES')) {
     $warn++;
 }
 
+// --- Fase 2: base de datos -----------------------------------------------
+echo "\n" . str_repeat('-', 76) . "\n";
+echo "Base de datos\n";
+echo str_repeat('-', 76) . "\n";
+
+$schema = $root . '/install/schema.sql';
+
+if (!is_file($schema)) {
+    line_out('FAIL', 'install/schema.sql', 'no existe');
+    $fail++;
+} else {
+    $sql = (string) file_get_contents($schema);
+    $tablas = preg_match_all('#CREATE TABLE#i', $sql);
+
+    line_out('OK  ', "Esquema: $tablas tablas", '(install/schema.sql)');
+    $ok++;
+
+    if (preg_match('#ENGINE\s*=\s*MyISAM#i', $sql)) {
+        line_out('FAIL', 'Motor de tablas', 'quedan tablas MyISAM; ejecuta tests/schema_test.php');
+        $fail++;
+    } else {
+        line_out('OK  ', 'Todas las tablas InnoDB', '(transacciones y bloqueo por fila)');
+        $ok++;
+    }
+
+    if (preg_match('#CHARSET\s*=\s*(utf8|latin1)\s*;#i', $sql)) {
+        line_out('FAIL', 'Codificación', 'queda utf8 de 3 bytes o latin1');
+        $fail++;
+    } else {
+        line_out('OK  ', 'utf8mb4 en todo el esquema', '(emojis y caracteres fuera del BMP)');
+        $ok++;
+    }
+}
+
+// Conexión real, si hay credenciales. Nunca se muestra la contraseña.
+if (is_file($root . '/app/config/config.local.php')) {
+    try {
+        require_once $root . '/app/lib/Database.php';
+
+        $cfg = (static function (string $file): array {
+            $server = $username = $password = $database = null;
+            require $file;
+
+            return compact('server', 'username', 'password', 'database');
+        })($root . '/app/config/config.local.php');
+
+        // En PHP 8 la comprobación de error de mysqli lanza excepciones por
+        // defecto, y @ no las silencia. Sin esto, unas credenciales
+        // incorrectas provocan un fatal en vez de un mensaje del chequeo.
+        if (function_exists('mysqli_report')) {
+            mysqli_report(MYSQLI_REPORT_OFF);
+        }
+
+        $link = @mysqli_connect($cfg['server'], $cfg['username'], $cfg['password'], $cfg['database']);
+
+        if (!$link instanceof mysqli) {
+            line_out('FAIL', 'Conexión MySQL', mysqli_connect_error() . ' (revisa config.local.php)');
+            $fail++;
+        } else {
+            line_out('OK  ', 'Conexión MySQL', $cfg['server'] . '/' . $cfg['database']);
+            $ok++;
+
+            $charset = $link->query('SELECT @@character_set_database AS c')->fetch_assoc()['c'] ?? '?';
+            if (str_starts_with($charset, 'utf8mb4')) {
+                line_out('OK  ', 'Charset de la base', $charset);
+                $ok++;
+            } else {
+                line_out('FAIL', 'Charset de la base', $charset . ' (debería ser utf8mb4)');
+                $fail++;
+            }
+
+            // Tablas del esquema que no están en la base (o al revés)
+            $res = $link->query('SHOW TABLES');
+            $existentes = [];
+            while ($row = $res->fetch_array(MYSQLI_NUM)) {
+                $existentes[] = $row[0];
+            }
+
+            if (preg_match_all('#CREATE TABLE `(\w+)`#', (string) file_get_contents($schema), $m)) {
+                $faltan = array_diff($m[1], $existentes);
+                if ($faltan === []) {
+                    line_out('OK  ', 'Todas las tablas del esquema existen');
+                    $ok++;
+                } else {
+                    line_out('FAIL', 'Faltan tablas', implode(', ', $faltan));
+                    $fail++;
+                }
+            }
+
+            $motores = [];
+            $res = $link->query("SELECT ENGINE, COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() GROUP BY ENGINE");
+            while ($row = $res->fetch_assoc()) {
+                $motores[$row['ENGINE']] = (int) $row['n'];
+            }
+            if (isset($motores['MyISAM'])) {
+                line_out('FAIL', 'Tablas MyISAM en la base', $motores['MyISAM'] . ' tabla(s)');
+                $fail++;
+            } else {
+                line_out('OK  ', 'Base de datos en InnoDB');
+                $ok++;
+            }
+
+            mysqli_close($link);
+        }
+    } catch (Throwable $e) {
+        line_out('FAIL', 'Comprobación de base de datos', $e->getMessage());
+        $fail++;
+    }
+} else {
+    line_out('WARN', 'Comprobación de conexión omitida', 'falta config.local.php');
+    $warn++;
+}
+
 // --- Resultado ------------------------------------------------------------
 echo "\n" . str_repeat('=', 76) . "\n";
 printf("Resultado: %d OK, %d avisos, %d fallos\n\n", $ok, $warn, $fail);

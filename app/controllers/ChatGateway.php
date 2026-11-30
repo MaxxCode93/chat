@@ -221,7 +221,19 @@ $_SESSION['user_adm']['pass']= null;
 while ($us=$onlines->fetch_array(MYSQLI_ASSOC)) { 
 if($us['id']!=$user['id']) $ret['exe'][] = "online|".getdata($us,array('id','user_nick','user_sexo','user_age','user_thumb','user_group','user_start','user_status','user_ip','user_mess','user_priv','mudo','user_cou','user_friends')); } 
 $last_server = insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>"enter|$enter")); 
-$day = date("Y-m-d"); $visit = $db->query("SELECT * FROM visitas WHERE fecha = '".$day."'"); 
+// La tabla visitas no se escribía en ningún sitio: los datos de "Hoy",
+// "Ayer" y el histórico del panel salían siempre vacíos porque nunca había
+// una fila que leer. Se registra aquí el acceso del día con un upsert
+// (fecha es UNIQUE desde la Fase 2).
+$day = date('Y-m-d');
+$stmtVisit = $db->prepare(
+    "INSERT INTO visitas (act, stats, max, total, visitas, fecha) VALUES ('', '', 0, 1, 1, ?) "
+    . "ON DUPLICATE KEY UPDATE visitas = visitas + 1, total = total + 1, max = GREATEST(max, visitas + 1)"
+);
+$stmtVisit->bind_param('s', $day);
+$stmtVisit->execute();
+$stmtVisit->close();
+$visit = $db->query("SELECT * FROM visitas WHERE fecha = '".$db->real_escape_string($day)."'"); 
  
 $ret['exe'][]="signin|$enter"; 
 $ret['exe'][]="chk_sol_a"; 
