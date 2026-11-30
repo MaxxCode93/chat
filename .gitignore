@@ -2,46 +2,53 @@
 # CyberOne — .gitignore
 # ---------------------------------------------------------------------------
 
-# --- Credenciales y configuración local (NUNCA al repositorio) --------------
-# config.php guarda usuario/clave de MySQL: fuera del repositorio.
-# El instalador genera config.local.php (ver install.php).
-/xc_include/config.php
-!/xc_include/config.example.php
-/xc_include/config.local.php
-/xc_include/config.php.tmp
-/config.local.php
+# --- Credenciales (NUNCA al repositorio) -----------------------------------
+/app/config/config.local.php
+!/app/config/config.example.php
 
-# --- Logs y archivos de error ----------------------------------------------
-/xc_error/*.log
-/xc_error/*.txt
-!/xc_error/index.php
+# --- Logs ------------------------------------------------------------------
+/storage/logs/*
+!/storage/logs/index.php
+!/storage/logs/.gitkeep
+
+# --- Caché y sesiones ------------------------------------------------------
+/storage/cache/*
+/storage/sessions/*
+!/storage/cache/.gitkeep
+!/storage/sessions/.gitkeep
+
+# --- Temporales de subida --------------------------------------------------
+/storage/temp/*
 
 # --- Archivos subidos por usuarios -----------------------------------------
-/xc_uploads/files/*
-/xc_uploads/temp/*
-/xc_uploads/thumbs/*
-/xc_uploads/record/*
-# pero sí las miniaturas por defecto
-!/xc_uploads/thumbs/default.png
-!/xc_uploads/thumbs/0/default.png
-!/xc_uploads/thumbs/1/default.png
-!/xc_uploads/thumbs/2/default.png
+/storage/public/files/*
+/storage/public/voice/*
+/storage/public/banners/*
+/storage/public/avatars/44/*
+/storage/public/avatars/200/*
+/storage/public/avatars/450/*
+/storage/public/avatars/old/*
+# pero sí las imágenes por defecto
+!/storage/public/avatars/default.png
+!/storage/public/avatars/44/default.png
+!/storage/public/avatars/200/default.png
+!/storage/public/avatars/450/default.png
+
+# --- GeoIP (binario, descargable) ------------------------------------------
+/storage/public/geoip/*.dat
 
 # --- Bases de datos y volcados ---------------------------------------------
 *.sql
-!/xc_install/data/sql.initial.$.sql
-
-# --- GeoIP (binario grande, descargable) -----------------------------------
-/xc_include/GeoIP.dat
+!/install/schema.sql
 
 # --- Entorno de desarrollo --------------------------------------------------
 /vendor/
 /node_modules/
 /.env
 /.env.*
-!/package.json
+!/.env.example
 
-# --- Artefactos de build y sistema -----------------------------------------
+# --- Build y sistema -------------------------------------------------------
 dist/
 build/
 .cache/

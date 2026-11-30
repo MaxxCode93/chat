@@ -1,0 +1,17 @@
+# ---------------------------------------------------------------------------
+# storage/ — nada de aquí debe ejecutarse ni listarse.
+# Solo storage/public/ se sirve al navegador (lo permite la regla del
+# .htaccess raíz: RedirectMatch 403 ^/storage/(?!public/).*$).
+# ---------------------------------------------------------------------------
+Options -Indexes -ExecCGI
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|phtml|php[0-9]|pht|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>

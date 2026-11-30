@@ -1,6 +1,6 @@
 <?php
 // Smoke test del despacho de acciones de server.php sin tocar la BD.
-$src = file_get_contents(dirname(__DIR__) . '/xc_clases/server.php');
+$src = file_get_contents(dirname(__DIR__) . '/app/controllers/ChatGateway.php');
 
 // Extraer las constantes de whitelist del código real (no duplicarlas a mano)
 preg_match('/const ACCIONES_PUBLICAS = \[(.*?)\];/s', $src, $m1);

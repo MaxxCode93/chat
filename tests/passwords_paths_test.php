@@ -1,8 +1,8 @@
 <?php
 define('XC_PASSWORD_ALGO', defined('PASSWORD_ARGON2ID') ? constant('PASSWORD_ARGON2ID') : PASSWORD_BCRYPT);
 define('XC_PASSWORD_OPTIONS', defined('PASSWORD_ARGON2ID') ? ['memory_cost'=>65536,'time_cost'=>4,'threads'=>2] : ['cost'=>12]);
-require dirname(__DIR__) . '/xc_include/passwords.php';
-require dirname(__DIR__) . '/xc_include/security.php';
+require dirname(__DIR__) . '/app/lib/Password.php';
+require dirname(__DIR__) . '/app/lib/Security.php';
 
 $ok = 0; $fail = 0;
 function check($label, $cond) { global $ok,$fail; if ($cond) { $ok++; echo "  OK   $label\n"; } else { $fail++; echo "  FAIL $label\n"; } }
