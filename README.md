@@ -122,6 +122,7 @@ php tests/router_test.php          # 13 rutas
 php tests/portability_test.php     # 8 casos de subcarpeta
 php tests/dispatch_test.php        # lista blanca de acciones del gateway
 php tests/passwords_paths_test.php # hashing y path traversal
+php tests/js_syntax_test.php       # sintaxis JS, rutas y recursos (usa node --check)
 ```
 
 ---
