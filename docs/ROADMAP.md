@@ -241,13 +241,57 @@ No existe en el repositorio: las 28 rutas del `.htaccess` que apuntan a
 `xc_PnHjZR_admin/` dan 404. Se construye desde cero al final, cuando la
 estructura, los módulos y el sistema de diseño ya estén asentados.
 
-- [ ] Escritorio con métricas (usuarios, mensajes, archivos, visitas)
-- [ ] Gestión de usuarios: buscar, editar, rangos, ban, silenciar
+- [x] Escritorio con métricas (usuarios, en línea, mensajes, staff, baneados)
+- [x] Gestión de usuarios: buscar, rango, privilegios, estrellas, silenciar
+- [x] Configuración: variables de `system` con lista blanca
 - [ ] Moderación: palabras prohibidas, IPs baneadas, logs de acciones
-- [ ] Contenido: banners, plantillas de correo, tema del tema público
+- [ ] Contenido: banners, plantillas de correo, tema público
 - [ ] Configuración: SMTP, registro con verificación, límites
 - [ ] Auditoría de todas las acciones administrativas
-- [ ] Roles y permisos reales (hoy es un `user_priv` numérico con bits)
+- [ ] Roles: hoy son los bits de `user_priv`, sin nombre ni descripción
+
+### Lo que se hizo (v5.0.6)
+
+**El problema de partida.** `/panel` existía en el router pero apuntaba a un
+directorio `xc_<token>_admin/` que **no está en el repositorio**: la respuesta
+era un 503. El panel se construye ahora dentro de la app
+(`app/controllers/Admin.php`), sin depender de un directorio opaco.
+
+**Permisos comprobados en el servidor.** No basta con ocultar botones:
+
+- sin sesión de chat → al login;
+- con sesión y sin el bit 255 → **403** de verdad (y queda en el log, para que
+  se vea que alguien lo intentó);
+- con 255 → panel.
+
+Los valores respetan lo que ya entiende el chat: rangos **1-16** (11+ es staff),
+`user_priv` como **bitmask** (1 ver IP · 2 kick · 4 ban · 8 ver mensajes ·
+16 silenciar · 128 inmune · 255 admin) y estrellas en `user_start`. No se
+inventa un sistema de permisos paralelo.
+
+**Escrituras.** Todas las acciones son **POST con token CSRF** y van por
+**sentencias preparadas**; después se redirige (POST/Redirect/GET, para que
+recargar no repita el cambio). Las métricas usan `COUNT(*)` en lugar de traer
+las filas y contarlas.
+
+**Lista blanca en `system`.** Esa tabla guarda ajustes que el chat lee en cada
+arranque; un campo libre ahí sería una puerta para reescribir claves internas.
+Sólo se aceptan `site_name`, `bot`, `info`, `mudo`, `registro` y `online`.
+
+**Un fallo encontrado al probarlo:** el bloque de entorno leía
+`$db->get_charset()->charset` sin comprobar nada, y con la conexión no viva
+`get_charset()` devuelve `null`: encadenar `->charset` sobre `null` es un
+`Error` fatal en PHP 8, que dejaba la sección Sistema en blanco. Ahora
+`admin_charset()` lo comprueba todo y devuelve "no disponible" si no se puede
+saber.
+
+**Tests.** `tests/admin_test.php` ejecuta el controlador de verdad con mysqli
+simulado: priv 0 y 2 no entran, 255 sí; cada acción escribe con marcador `?`
+cuando lleva CSRF y **no escribe** cuando no lo lleva; un rango de 99 se recorta
+en vez de rechazarse; una clave de `system` fuera de la lista no se escribe.
+
+**Muestra visual.** `preview-panel.html` en la raíz del repositorio, para ver el
+panel sin tener que arrancar la base de datos.
 
 ---
 
