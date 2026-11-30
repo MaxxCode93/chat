@@ -93,9 +93,11 @@ if ($(window).width()<768) {
         return false;
     };
 
-    window.onunload = function() { 
-        if (start>0) quit();
-    };
+    // 'unload' está bloqueado por Permissions Policy en los navegadores
+    // modernos. 'pagehide' es el evento recomendado y funciona igual.
+    window.addEventListener('pagehide', function() {
+        if (start > 0) quit();
+    });
 
     window.onload = function() {
         var elements = document.getElementsByClassName('typewrite');
@@ -1379,7 +1381,7 @@ function write(w,j) {
                 if (bloking['user_'+w]) return false;
                 if ($('.wtin'+w).get(0)) $('.wtin'+w).remove();
                 var user = get(w,'nick');
-                var ms = "@"+user+" <img src=XC.url('assets/img/writing.gif' style='width:76px;height:15px; vertical-align:middle;'>";
+                var ms = "@"+user+" <img src='"+XC.url('assets/img/writing.gif')+"' style='width:76px;height:15px; vertical-align:middle;'>";
                 write_msg(w,yo,'sys',ms,'system wtin'+w);
                 if ($('ul#zone-header li[zone="'+w+'"]').get(0) && tabsel!=w) {
                     $('ul#zone-header li[zone="'+w+'"]').addClass('escribiendo');
@@ -2125,17 +2127,17 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
 			/*var emojis*/
 			for(var t in emots) {
 				var re = new RegExp(t, "gi");
-				re.test(message) && (message = message.replace(re, '<img src=XC.url('assets/img/emot/i' + emots[t] + '.gif" class="isgif" />'))
+				re.test(message) && (message = message.replace(re, '<img src="' + XC.url('assets/img/emot/i' + emots[t] + '.gif') + '" class="isgif" />'))
 			}
 			/*var emojis2*/
 			for(var t in emojis) {
 				var re = new RegExp(t, "gi");
-				re.test(message) && (message = message.replace(re, '<img src=XC.url('assets/img/emojis/i' + emojis[t] + '.png" class="ispngemojis" />'))
+				re.test(message) && (message = message.replace(re, '<img src="' + XC.url('assets/img/emojis/i' + emojis[t] + '.png') + '" class="ispngemojis" />'))
 			}
 			/*var stickers*/
 			for(var t in sticks) {
 				var re = new RegExp(t, "gi");
-				re.test(message) && (message = message.replace(re, '<img src=XC.url('assets/img/stick/i' + sticks[t] + '.gif" class="isgifsticks" width="120" height="120" />'))
+				re.test(message) && (message = message.replace(re, '<img src="' + XC.url('assets/img/stick/i' + sticks[t] + '.gif') + '" class="isgifsticks" width="120" height="120" />'))
 }
 			var group = get(fr, "grupo"),
 				group_title = groups[group];
@@ -2380,7 +2382,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
 			play("menc");
             break;
 			case "banner":
-			var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+' class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16"> '+ bot +'</nick><br><b class="bot" style="left: 53px;position: relative;">'+info+':</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><img src="'+XC.url('storage/public/banners/')+' + message + '" class="img-responsive img-thumbnail" style="min-width:100%;"></div></div>';
+			var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+'" class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16"> '+ bot +'</nick><br><b class="bot" style="left: 53px;position: relative;">'+info+':</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><img src="'+XC.url('storage/public/banners/')+message+'" class="img-responsive img-thumbnail" style="min-width:100%;"></div></div>';
 			$('#zone-boddy div[zone-id="' + to + '"]').append(ret)
 			play("menc");
 	        break;
@@ -2389,7 +2391,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
                 to = fr;
             }
             var clase = (format!=null)?format:'';
-            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+' class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16"> '+bot+'</nick><br><b class="bot" style="left: 53px;position: relative;">'+info+':</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">'+message+'</div></div></div>';
+            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+'" class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16"> '+bot+'</nick><br><b class="bot" style="left: 53px;position: relative;">'+info+':</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">'+message+'</div></div></div>';
             $('#zone-boddy div[zone-id="'+fr+'"]').append(ret);
             play("menc");
         break;    
@@ -2398,7 +2400,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
                 to = fr;
             }
             var clase = (format!=null)?format:'';
-            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+' class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">'+bot+'</nick><br><b class="chiste1" style="left: 53px;position: relative;"></b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"chiste\">'+message+'</div></div></div>';
+            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+'" class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">'+bot+'</nick><br><b class="chiste1" style="left: 53px;position: relative;"></b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"chiste\">'+message+'</div></div></div>';
             $('#zone-boddy div[zone-id="'+fr+'"]').append(ret);
             play("menc");
         break;       
@@ -2407,7 +2409,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
                 to = fr;
             }
             var clase = (format!=null)?format:'';
-            var ret = '<div class="app-item animated fadeIn" user="Sistema" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+' class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">Sistema</nick><br><b class="mudo" style="left: 53px;position: relative;"></b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">'+message+'</div></div></div>';
+            var ret = '<div class="app-item animated fadeIn" user="Sistema" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+'" class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">Sistema</nick><br><b class="mudo" style="left: 53px;position: relative;"></b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">'+message+'</div></div></div>';
             $('#zone-boddy div[zone-id="'+fr+'"]').append(ret);
         break;
         case 'cmdnotfound':    
@@ -2415,7 +2417,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
                 to = fr;
             }
             var clase = (format!=null)?format:'';
-            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+' class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">'+bot+'</nick><br><b class="bot" style="left: 53px;position: relative;">Upss tenemos un problema!</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">Operador el comando elegido no se encuentra!</div></div></div>';
+            var ret = '<div class="app-item animated fadeIn" user="'+bot+'" time="'+$.now()+'"><div class="app-item-avatar"><img src="'+XC.url('assets/img/bot.png')+'" class="rounded" width="50" height="50"></a></div><nick style="left: 51px;position: relative;" class="stt16">'+bot+'</nick><br><b class="bot" style="left: 53px;position: relative;">Upss tenemos un problema!</b><b style="left: 51px;position: relative;"></b><div class="app-item-msg"><div class=\"bot1\">Operador el comando elegido no se encuentra!</div></div></div>';
             $('#zone-boddy div[zone-id="'+fr+'"]').append(ret);            
         break;
     }
@@ -2541,54 +2543,63 @@ var sticks = { ':100:': 100,':101:': 101, ':102:': 102, ':103:': 103, ':104:': 1
 var emojis = { ':160:': 160, ':161:': 161, ':162:': 162, ':163:': 163, ':164:': 164, ':165:': 165, ':166:': 166, ':167:': 167, ':168:': 168, ':169:': 169, ':170:': 170, ':171:': 171, ':172:': 172, ':173:': 173, ':174:': 174, ':175:': 175, ':176:': 176, ':177:': 177, ':178:': 178, ':179:': 179, ':180:': 180, ':181:': 181, ':182:': 182, ':183:': 183, ':184:': 184, ':185:': 185, ':186:': 186, ':187:': 187, ':188:': 188, ':189:': 189, ':190:': 190, ':191:': 191, ':192:': 192, ':193:': 193, ':194:': 194, ':195:': 195, ':196:': 196, ':197:': 197, ':198:': 198, ':199:': 199, ':200:': 200, ':201:': 201, ':202:': 202, ':203:': 203, ':204:': 204, ':205:': 205, ':206:': 206, ':207:': 207, ':208:': 208, ':209:': 209, ':210:': 210, ':211:': 211, ':212:': 212, ':213:': 213, ':214:': 214, ':215:': 215, ':216:': 216, ':217:': 217, ':218:': 218, ':219:': 219, ':220:': 220, ':221:': 221, ':222:': 222, ':223:': 223, ':224:': 224, ':225:': 225, ':226:': 226, ':227:': 227, ':228:': 228, ':229:': 229, ':230:': 230, ':231:': 231, ':323:': 232};
 
 function create_emot() {
-    var r='<ul class="list-inline list-unstyled" style="margin-left:0px;">';
-    if ($(window).width()<768) {
-        for(var t=0;t<77;++t){
-            r+='<li class="selemot" onclick="select_emot('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/emot/i'+t+'.gif" width="27" height="27" /></li>';
+    var r = '<ul class="list-inline list-unstyled" style="margin-left:0px;">';
+    if ($(window).width() < 768) {
+        for (var t = 0; t < 77; ++t) {
+            r += '<li class="selemot" onclick="select_emot(' + t + ');" style="margin-left:0px;">' +
+                 '<img src="' + XC.url('assets/img/emot/i' + t + '.gif') + '" width="27" height="27" />' +
+                 '</li>';
         }
-    r+='</ul>';          
-    return r;
-    }else{
-        for(var t=0;t<77;++t){
-            r+='<li class="selemot" onclick="select_emot('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/emot/i'+t+'.gif" width="38" height="38" /></li>';
-        }
-    r+='</ul>';          
-    return r;	
+        r += '</ul>';
+        return r;
     }
+    for (var t = 0; t < 77; ++t) {
+        r += '<li class="selemot" onclick="select_emot(' + t + ');" style="margin-left:0px;">' +
+             '<img src="' + XC.url('assets/img/emot/i' + t + '.gif') + '" width="38" height="38" />' +
+             '</li>';
+    }
+    r += '</ul>';
+    return r;
 }
 
 function create_emojis() {
-    var r='<ul class="list-inline list-unstyled" style="margin-left:0px;">';
-    if ($(window).width()<768) {
-        for(var t=160;t<232;++t){
-            r+='<li class="selemot" onclick="select_emojis('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/emojis/i'+t+'.png" width="27" height="27" /></li>';
+    var r = '<ul class="list-inline list-unstyled" style="margin-left:0px;">';
+    if ($(window).width() < 768) {
+        for (var t = 160; t < 232; ++t) {
+            r += '<li class="selemot" onclick="select_emojis(' + t + ');" style="margin-left:0px;">' +
+                 '<img src="' + XC.url('assets/img/emojis/i' + t + '.png') + '" width="27" height="27" />' +
+                 '</li>';
         }
-    r+='</ul>';          
-    return r;
-    }else{
-    for(var t=160;t<229;++t){
-            r+='<li class="selemot" onclick="select_emojis('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/emojis/i'+t+'.png" width="27" height="27" /></li>';
-        }
-    r+='</ul>';          
-    return r;
+        r += '</ul>';
+        return r;
     }
+    for (var t = 160; t < 232; ++t) {
+        r += '<li class="selemot" onclick="select_emojis(' + t + ');" style="margin-left:0px;">' +
+             '<img src="' + XC.url('assets/img/emojis/i' + t + '.png') + '" width="38" height="38" />' +
+             '</li>';
+    }
+    r += '</ul>';
+    return r;
 }
 
 function create_stick() {
-    var r='<ul class="list-inline list-unstyled" style="margin-left:0px;">';
-    if ($(window).width()<768) {
-        for(var t=100;t<155;++t){
-            r+='<li class="selemot" onclick="select_stick('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/stick/i'+t+'.gif" width="27" height="27" /></li>';
+    var r = '<ul class="list-inline list-unstyled" style="margin-left:0px;">';
+    if ($(window).width() < 768) {
+        for (var t = 100; t < 155; ++t) {
+            r += '<li class="selemot" onclick="select_stick(' + t + ');" style="margin-left:0px;">' +
+                 '<img src="' + XC.url('assets/img/stick/i' + t + '.gif') + '" width="27" height="27" />' +
+                 '</li>';
         }
-    r+='</ul>';          
-    return r;
-    }else {
-  	for(var t=100;t<155;++t){
-            r+='<li class="selemot" onclick="select_stick('+t+');" style="margin-left:0px;"><img src=XC.url('assets/img/stick/i'+t+'.gif" width="38" height="38" /></li>';
-        }
-    r+='</ul>';          
-    return r;
+        r += '</ul>';
+        return r;
     }
+    for (var t = 100; t < 155; ++t) {
+        r += '<li class="selemot" onclick="select_stick(' + t + ');" style="margin-left:0px;">' +
+             '<img src="' + XC.url('assets/img/stick/i' + t + '.gif') + '" width="38" height="38" />' +
+             '</li>';
+    }
+    r += '</ul>';
+    return r;
 }
 
 function select_emot(w) {

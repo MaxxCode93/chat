@@ -53,7 +53,9 @@ if (!defined('XC_SECURITY_LOADED')) {
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('X-XSS-Protection: 0'); // obsoleto; el filtro por defecto crea agujeros
-        header("Permissions-Policy: geolocation=(), microphone=(self), camera=()");
+        // 'unload' deshabilitado a propósito: está obsoleto y los navegadores
+        // ya no lo permiten (usamos 'pagehide' en su lugar).
+        header('Permissions-Policy: geolocation=(), camera=(), unload=(), microphone=(self)');
 
         if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')) {
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');

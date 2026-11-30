@@ -77,7 +77,7 @@ var XC = window.XC || { base: '', url: function (p) { return this.base + '/' + S
 	loadCss = function (url, callback) {
 		loadRemote(url, "css", callback);
 	};
-	loadScript("xc_static/js/jquery-3.4.1.min.js", function () {
+	loadScript(XC.url("assets/js/jquery-3.4.1.min.js"), function () {
 		loadScript(XC.url("assets/js/offline_options.js"), function () {
 			loadScript(XC.url("assets/js/offline_countdown.js"), function () {
 				loadCss(XC.url("assets/css/offline.css"), function() {

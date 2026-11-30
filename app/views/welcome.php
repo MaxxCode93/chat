@@ -21,7 +21,7 @@ require_once XC_ROOT . '/app/config/database.php';
   <link href="<?= xc_url('assets/vendor/boxicons/css/boxicons.min.css') ?>" rel="stylesheet">
   <link href="<?= xc_url('assets/vendor/remixicon/remixicon.css') ?>" rel="stylesheet">
   <link href="<?= xc_url('assets/vendor/venobox/venobox.css') ?>" rel="stylesheet">
-  <link href="<?= xc_url('assets/vendor/owl.carousel/owl.carousel.min.css') ?>" rel="stylesheet">
+  <link href="<?= xc_url('assets/vendor/owl.carousel/assets/owl.carousel.min.css') ?>" rel="stylesheet">
   <link href="<?= xc_url('assets/vendor/aos/aos.css') ?>" rel="stylesheet">
 
   <!-- Template Main CSS File -->
@@ -41,7 +41,7 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
 
       <h1 class="logo mr-auto"><a class="site-name"><i class="bx bx-comment-detail"></i><?php echo $site_name;?></a></h1>
       <!-- logo -->
-      <!-- <a href="." class="logo mr-auto"><img src="<?= xc_url('assets/img/logo.png') ?>" alt="" class="img-fluid"></a>-->
+      <!-- <a href="." class="logo mr-auto"><img src="<?= xc_url('assets/img/favicon.png') ?>" alt="" class="img-fluid"></a>-->
 
       <nav class="nav-menu d-none d-lg-block">
         <ul>
@@ -67,7 +67,7 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
             </div>
         </div>
         <div class="col-lg-6 order-1 order-lg-2 hero-img" data-aos="zoom-in" data-aos-delay="200">
-          <img src="<?= xc_url('assets/img/hero-img.png') ?>" class="img-fluid animated" alt="">
+          <img src="<?= xc_url('assets/img/landing/hero-img.png') ?>" class="img-fluid animated" alt="">
         </div>
       </div>
     </div>

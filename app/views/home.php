@@ -28,7 +28,6 @@
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v4/main.css') ?>" />
         <link rel="stylesheet" type="text/css" href="<?= xc_url('assets/css/cookieconsent.min.css') ?>" /> 
         <link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/notifIt.css') ?>">
-	    <script type="text/javascript"> window.onunload = window.onbeforeunload = function(){ return ""; }; </script>
 		<style>
 			table.dataTable thead .sorting:after {
 			    opacity: 1;
@@ -1299,11 +1298,24 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
        <div id="call" style="display:none;position:absolute;left:61.20%;bottom:110px;"></div>
 		<div id="sound"></div>
 		<a id="view_avatar" class="zoom" style="display: none;" href=""></a>
-	</body>	
 	<script>
-		console.log("%c%s","color:red;background:yellow;font-size:30px;","ADVERTENCIA");
-		console.log("%c%s","color:black;font-size:18px;","-Esta funcion del navegador esta pensada para desarrolladores. Si alguien te indico que copiaras y pegaras algo aqui para habilitar una funcion del chat o para hackear la cuenta de alguien, se trata de un fraude. Si lo haces, esta persona podra acceder a tu cuenta.");
-	</script>	
+		/*
+		 * Aviso anti-self-XSS (intencionado, no es un error).
+		 * Desaconseja pegar codigo de terceros en la consola: el patron habitual
+		 * de los ataques de "paste this in the console". Se usa console.warn para
+		 * que aparezca con el icono de advertencia y no se confunda con un fallo.
+		 */
+		(function () {
+			var estilo = 'color:#f0ad4e;font-weight:bold;font-size:20px;';
+			console.warn('%cADVERTENCIA', estilo);
+			console.warn(
+				'Esta funcion del navegador esta pensada para desarrolladores. ' +
+				'Si alguien te indico que copiaras y pegaras algo aqui para habilitar ' +
+				'una funcion del chat o para hackear la cuenta de alguien, se trata de ' +
+				'un fraude. Si lo haces, esta persona podra acceder a tu cuenta.'
+			);
+		})();
+	</script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/jquery-3.4.1.min.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/jquery.min.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/bootstrap.min.js') ?>"></script>
@@ -1361,4 +1373,5 @@ window.cookieconsent.initialise({
 <script type="text/javascript" src="<?= xc_url('assets/js/funciones.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/staff.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/audio.js') ?>"></script>
+</body>
 </html>
