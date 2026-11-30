@@ -1,0 +1,289 @@
+
+/* ------------------------------------------------------------------------
+   CyberOne — base pública del sitio.
+   La define index.php; si no está definida (por ejemplo en una vista
+   antigua), se cae a la ruta relativa de siempre.
+   ------------------------------------------------------------------------ */
+var XC = window.XC || { base: '', url: function (p) { return (this.base + '/' + String(p).replace(/^\/+/, '')); } };
+
+/*
+ * CyberOne v4.1.1 Beta
+ * Powered By CyberOne
+ * Correo: ysuarezlora@gmail.com
+ */
+
+var cliente = {
+    server      : 0,            /* ultima respuesta del server */
+    time        : 0,            /* time de enviar */
+    ttime       : 0,            /* time para promediar */
+    out         : false,        /* esta enviando */
+    error       : 0,            /* cantidad de errores */
+    init        : 0,            /* inactividad en el chat */
+    interval    : null,         /* para el interval */
+    ping        : 5,            /* time para el ping */
+    lag         : 0,            /* tiempo de llegada */
+    endcheck: function() {
+        /* clear interval del ping */
+        clearInterval(this.interval);
+    },
+    startcheck: function() {
+        /* self */
+        var self = this;
+
+        /* interval for ping */
+        this.interval = setInterval(function() {
+                
+            /* aumentar time */
+            self.time++;
+
+            /* aumentar ttime */
+            self.ttime++;
+
+            /* aumentar inactividad */
+            self.init++;
+
+            $('.xpin').html(-self.ping+self.time);
+            
+            if (self.time==self.ping && self.out==false) {
+                cmd.send();
+            } else if (self.ttime==15) {
+                self.ttime=0;
+                cmd.send();
+            }
+
+            if (self.error>0) {
+                
+            }else{
+               
+            }
+
+            /* retrasar ping */
+            if (self.init>300) {
+                self.ping = 16;
+            }else if(self.init<300 && self.ping==16) {
+                /* restablecer */
+                self.ping = 5;
+            }
+
+            /* 2hrs de inactividad */
+            if (self.init>3600 && prv==0) {
+                self.init=0;
+                cmd.add({
+                    act:'bye',
+                    motivo:3
+                },1);         
+            }
+
+            checkactive();
+        },1000);
+    }
+};
+
+var cmd = {
+        
+    /* comandos a enviar */
+    comando: [],
+
+    /* numero de envio */
+    mx: 0,
+
+    /* hasta donde se ha enviado */
+    cur: 0,
+
+    /* igresar data */
+    add: function(data, s) {
+        /* add comando */
+        this.comando['cm'+this.mx] = data;
+
+        /* sumate */
+        this.mx++;
+
+        /* envio directo */
+        if (s) return this.send();
+        return false;
+    },
+
+    /* enviar */
+    send: function() {
+        if (cliente.out != false) return;
+        var str = '';
+        for (var i = this.cur; i < this.mx; ++i) {
+            var w = this.comando['cm'+i];
+            if (w != null) {
+                var d = '';
+                for (var k in w)
+                d += ((d == '') ? '' : '&') + k + '=' + w[k];
+                str += ((str == '') ? '' : '\r\n') + d;
+            }
+        }
+        cliente.out = true;
+        return this.proccess(encodeURI(str));         
+    },
+
+    proccess: function(w) {
+        var data=(w)?w:'';      
+        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx});
+    },
+
+    refresh: function(w) {
+        for (var t=0;t<w;t++) {
+            delete(cmd.comando['cm'+t]);
+            cmd.cur=t;
+        }
+    }
+};
+
+var ajax = {
+    exe: [],
+    mx: 0,
+    submit: function(data) {
+
+        /* reiniciar ttime */
+        cliente.ttime = 0;
+
+        /* para calcular tiempo */
+        cliente.lag = $.now();
+
+        /* no ejecucion */
+        var x = this.mx;
+
+        /* peticion */
+        var a = 'a' + x;
+
+        /* this */
+        var self = this;
+
+        /* ajax */
+        this.exe[a] = $.ajax({
+            url: XC.url('gateway'),
+            data: data,
+            type: 'post',
+            dataType: 'json',
+            cache: false,
+            success: function(j) {
+                if (data.mx!=null) cmd.refresh(data.mx);
+                
+                self.remove(x);
+
+                self.calculate(($.now()-cliente.lag)/1500);
+
+                /* no ahy error */
+                cliente.error = 0;
+                $('#xconect').html("On");
+		        $('.user-list').css('opacity','');
+	            $('#user-list').prop('disabled',false);
+	            $('#view_user_list').prop('disabled',false);
+
+                /* reiniciar time */
+                cliente.time = 0;
+
+                if (j.svr!=null) cliente.server = j.svr;
+                
+                if (j.act) {
+                    for (var ac in j.act) {
+                        eval('var ob='+ac);
+                        $.extend(ob,j.act[ac]);
+                    } 
+                }   
+
+                if (j.files) {
+                    for (var file in j.files) {
+                        addfile(file,j.files[file]);
+                    }
+                } 
+
+                if (evaluate.runnow==false) {
+                    evaluate.rum(j.exe);
+                }else{
+                    evaluate.runlater(j.exe);
+                }
+            },
+            error : function (e) {
+                cliente.error++;
+                self.remove(x);
+                $('#xconect').html("Off");
+		        $('.user-list').css('opacity','.5');
+		        $('#user-list').prop('disabled',true);
+	            $('#view_user_list').prop('disabled',true);
+            }
+        });
+        this.mx++;
+        return this.exe[ajax];
+    },
+    remove: function(w) {
+        var e = this.exe['a'+w];
+        if (w + 1 == this.mx) {
+            /* restablecer a falso envio */
+            cliente.out = false; 
+            /* reiniciar ttime */
+            cliente.ttime = 0;
+        }
+        while (e!=null) {
+            e.abort();
+            delete(this.exe["a"+w]);
+            w--;
+            e=this.exe['a'+w];
+        }
+    },
+    calculate: function(w) {
+        var pt=w.toString().split("\.");
+        pt[1]=pt[1]||'000';
+        pt[1]=pt[1].substr(0,3);
+        var add='';
+        var l=pt[1].length;
+        if (l==1) add='00';
+        else if (l==2) add='0';
+        return $('.xlag').html(pt[0]+'.'+pt[1]+add);
+    }
+};
+
+var evaluate = {
+    runnow  : false,
+    torun   : [],
+    runlater: function(w) {
+        if (this.runnow==false) {
+            this.rum(w);
+        }else{
+            var self = this;    
+            setTimeout(function(){
+                self.runlater(w);
+            },500);
+        }
+    },
+    rum: function(w) {
+        this.runnow=true;
+        for(var t in w){
+            var it=w[t].split("\|");
+            var fn=it.shift();
+            var namef=fn+this.param(it);
+            this.torun.push(namef);
+        }
+        this.exetorun();
+    },
+    exetorun: function(w) {
+        var ex=null;
+        if (ex=this.torun.shift()){
+            try {
+                eval(ex);
+            } catch(e) {
+                console.log(e);
+            }
+            var self=this;
+            if (ex.indexOf('write_msg')!=-1){
+                setTimeout(function(){ 
+                    self.exetorun();
+                },Math.random()*100+200);
+            } else self.exetorun();
+        } else {
+            this.runnow=false;  
+        }   
+    },
+    param: function(w) {
+        var ret=''; 
+        for(var t in w) ret+=((ret=='')?'':',')+'"'+this.addslashes(w[t])+'"';
+        return '('+ret+')';       
+    },
+    addslashes: function(str) {
+        return (str + '').replace(/[\\"']/g, '\\$&').replace(/\u0000/g, '\\0');
+    }
+};

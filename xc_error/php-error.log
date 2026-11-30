@@ -1,6 +1,0 @@
-[21-Dec-2024 15:22:01 UTC] PHP Fatal error:  Uncaught mysqli_sql_exception in D:\Install\Server\usbwebserver\root\cyberone\xc_clases\server.php:168
-Stack trace:
-#0 D:\Install\Server\usbwebserver\root\cyberone\xc_clases\server.php(168): mysqli->query('INSERT INTO vis...')
-#1 D:\Install\Server\usbwebserver\root\cyberone\xc_clases\server.php(19): Server\chat->login()
-#2 {main}
-  thrown in D:\Install\Server\usbwebserver\root\cyberone\xc_clases\server.php on line 168

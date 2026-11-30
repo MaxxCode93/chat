@@ -1,0 +1,61 @@
+# ---------------------------------------------------------------------------
+# CyberOne — .gitignore
+# ---------------------------------------------------------------------------
+
+# --- Credenciales (NUNCA al repositorio) -----------------------------------
+/app/config/config.local.php
+!/app/config/config.example.php
+
+# --- Logs ------------------------------------------------------------------
+/storage/logs/*
+!/storage/logs/index.php
+!/storage/logs/.gitkeep
+
+# --- Caché y sesiones ------------------------------------------------------
+/storage/cache/*
+/storage/sessions/*
+!/storage/cache/.gitkeep
+!/storage/sessions/.gitkeep
+
+# --- Temporales de subida --------------------------------------------------
+/storage/temp/*
+
+# --- Archivos subidos por usuarios -----------------------------------------
+/storage/public/files/*
+/storage/public/voice/*
+/storage/public/banners/*
+/storage/public/avatars/44/*
+/storage/public/avatars/200/*
+/storage/public/avatars/450/*
+/storage/public/avatars/old/*
+# pero sí las imágenes por defecto
+!/storage/public/avatars/default.png
+!/storage/public/avatars/44/default.png
+!/storage/public/avatars/200/default.png
+!/storage/public/avatars/450/default.png
+
+# --- GeoIP (binario, descargable) ------------------------------------------
+/storage/public/geoip/*.dat
+
+# --- Bases de datos y volcados ---------------------------------------------
+*.sql
+!/install/schema.sql
+
+# --- Entorno de desarrollo --------------------------------------------------
+/vendor/
+/node_modules/
+/.env
+/.env.*
+!/.env.example
+
+# --- Build y sistema -------------------------------------------------------
+dist/
+build/
+.cache/
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+*~
+.idea/
+.vscode/
