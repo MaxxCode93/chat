@@ -224,6 +224,33 @@ check(
     'en caso de error se devuelve JSON al cliente'
 );
 
+// ---------------------------------------------------------------------------
+// Un 503 no viene del gateway: lo emiten Database::fail() (no hay conexión) o
+// index.php (no encuentra el controlador). Si alguien cambia esos códigos, el
+// diagnóstico que documenta el README deja de ser cierto.
+// ---------------------------------------------------------------------------
+echo "\nOrigen del 503\n";
+
+$dbLib = (string) file_get_contents($root . '/app/lib/Database.php');
+$index = (string) file_get_contents($root . '/index.php');
+
+check(
+    str_contains($dbLib, 'http_response_code(503)'),
+    'Database::fail() responde 503 cuando no hay conexión'
+);
+check(
+    str_contains($dbLib, 'Fallo de conexión MySQL'),
+    'Database::fail() registra el motivo en el log'
+);
+check(
+    str_contains($index, 'http_response_code(503)'),
+    'index.php responde 503 cuando falta el controlador'
+);
+check(
+    !preg_match('/http_response_code\(503\)/', $gateway),
+    'el gateway NO devuelve 503 (un 503 apunta a conexión o a enrutado)'
+);
+
 echo "\nCon sesión iniciada\n";
 
 // ---------------------------------------------------------------------------
