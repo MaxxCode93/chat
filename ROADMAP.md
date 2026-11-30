@@ -6,15 +6,21 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 | Fase | Contenido | Estado |
 |---|---|---|
 | **0** | Seguridad y compatibilidad PHP 8 | ✅ **completada** — ver [`FASE-0-SEGURIDAD.md`](FASE-0-SEGURIDAD.md) |
-| 1 | PHP 8.4 + base de datos | ⏳ siguiente |
-| 2 | Refactor de `server.php` + SQL preparado | ⏳ |
-| 3 | Long-polling optimizado | ⏳ |
-| 4 | Rediseño de UI | ⏳ |
-| 5 | Proyecto: Docker, CI, tests | ⏳ |
+| **1** | **Reorganización de estructura y nombres** | 📋 propuesta — ver [`ESTRUCTURA-PROPUESTA.md`](ESTRUCTURA-PROPUESTA.md) |
+| 2 | Base de datos: utf8mb4, InnoDB, índices, migraciones | ⏳ |
+| 3 | Refactor por módulos + SQL preparado + CSRF | ⏳ |
+| 4 | Long-polling optimizado | ⏳ |
+| 5 | Rediseño de UI | ⏳ |
+| 6 | Panel de administración (nuevo, desde cero) | ⏳ |
+| 7 | Proyecto: Docker, CI, tests | ⏳ |
+
+> El proyecto está en **desarrollo local, sin producción**. No hay usuarios ni datos
+> que preservar: se puede romper y rehacer sin coste. Esto permite ser agresivo
+> con la estructura.
 
 ---
 
-## Fase 1 — PHP 8.4 y base de datos
+## Fase 2 — Base de datos (utf8mb4, InnoDB, índices)
 
 **Objetivo:** cerrar los problemas estructurales de datos antes de tocar la lógica.
 
@@ -30,7 +36,7 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 
 ---
 
-## Fase 2 — Refactor y SQL preparado
+## Fase 3 — Refactor y SQL preparado
 
 **Objetivo:** desmontar el monolito sin cambiar el contrato del cliente.
 
@@ -59,7 +65,7 @@ frontend sigue funcionando durante todo el refactor.
 
 ---
 
-## Fase 3 — Long-polling optimizado
+## Fase 4 — Long-polling optimizado
 
 **Decisión:** mantener polling, pero dejar de malgastar peticiones.
 
@@ -78,7 +84,7 @@ Resultado esperado: **60-80 % menos peticiones** con la misma sensación de inme
 
 ---
 
-## Fase 4 — Rediseño de UI
+## Fase 5 — Rediseño de UI
 
 **Objetivo:** interfaz moderna, mobile-first y accesible, con la misma funcionalidad.
 
@@ -110,7 +116,23 @@ activar por usuario (`?ui=nueva`) y comparar antes de cambiar a todos.
 
 ---
 
-## Fase 5 — Proyecto
+## Fase 6 — Panel de administración (nuevo)
+
+No existe en el repositorio: las 28 rutas del `.htaccess` que apuntan a
+`xc_PnHjZR_admin/` dan 404. Se construye desde cero al final, cuando la
+estructura, los módulos y el sistema de diseño ya estén asentados.
+
+- [ ] Escritorio con métricas (usuarios, mensajes, archivos, visitas)
+- [ ] Gestión de usuarios: buscar, editar, rangos, ban, silenciar
+- [ ] Moderación: palabras prohibidas, IPs baneadas, logs de acciones
+- [ ] Contenido: banners, plantillas de correo, tema del tema público
+- [ ] Configuración: SMTP, registro con verificación, límites
+- [ ] Auditoría de todas las acciones administrativas
+- [ ] Roles y permisos reales (hoy es un `user_priv` numérico con bits)
+
+---
+
+## Fase 7 — Proyecto
 
 - [ ] `README.md` real: qué es, requisitos, instalación, estructura
 - [ ] `LICENSE`
@@ -124,8 +146,11 @@ activar por usuario (`?ui=nueva`) y comparar antes de cambiar a todos.
 
 ## Decisiones pendientes
 
-1. **Panel de administración**: `xc_PnHjZR_admin/` no está en el repositorio (28 rutas del
-   `.htaccess` apuntan a él). ¿Existe en privado o hay que reconstruirlo? Afecta a la Fase 4.
-2. **Servidor de producción**: ¿Apache + PHP-FPM? ¿Hay posibilidad de Redis?
-3. **Volumen de usuarios** esperado: condiciona si el polling adaptativo es suficiente o
-   conviene adelantar WebSockets.
+1. **Docroot**: ¿virtual host apuntando a `public/` (recomendado) o `.htaccess`
+   con redirección para que funcione en XAMPP sin configurar? Ver
+   [`ESTRUCTURA-PROPUESTA.md`](ESTRUCTURA-PROPUESTA.md), punto 5.1.
+2. **Idioma de los nombres**: inglés para código y rutas, español para la
+   interfaz. Confirmar.
+3. **Tablas**: ¿se renombran en el mismo paso que la estructura o después?
+   Recomendación: después.
+4. **Servidor de producción**: ¿Apache + PHP-FPM? ¿Hay posibilidad de Redis?
