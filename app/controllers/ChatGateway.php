@@ -41,9 +41,6 @@ const ACCIONES_ANONIMAS = ['start', 'login', 'signup', 'bwords', 'rpass', 'rcode
 /**
  * handle() — punto de entrada del chat (antiguo server.php).
  * El protocolo con el cliente no cambia: POST data=act=...&...
- */
-/**
- * Envuelve la ejecución del gateway.
  *
  * Con display_errors a 0 (ver app/lib/Security.php), cualquier excepción
  * no capturada dejaba un 500 con el cuerpo vacío: el cliente se quedaba
