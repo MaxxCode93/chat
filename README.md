@@ -123,7 +123,40 @@ php tests/portability_test.php     # 8 casos de subcarpeta
 php tests/dispatch_test.php        # lista blanca de acciones del gateway
 php tests/passwords_paths_test.php # hashing y path traversal
 php tests/js_syntax_test.php       # sintaxis JS, rutas y recursos (usa node --check)
+php tests/htaccess_test.php        # portabilidad de Apache (sin rutas absolutas)
 ```
+
+---
+
+## Si las rutas dan 404 en XAMPP
+
+El síntoma es un `POST /chat_new/gateway 404 (Not Found)` en la consola al
+cargar el chat. Significa que Apache no está aplicando el `.htaccess`.
+
+**Causa 1 — `AllowOverride` en `None`** (lo más habitual en XAMPP).
+
+Edita `C:/xampp/apache/conf/httpd.conf`, busca el bloque de tu `DocumentRoot`
+y cámbialo:
+
+```apache
+<Directory "C:/xampp/htdocs">
+    # AllowOverride None   <-- antes
+    AllowOverride All      # <-- ahora
+</Directory>
+```
+
+Reinicia Apache. Comprueba que `mod_rewrite` también está activo: en el mismo
+archivo debe haber una línea `LoadModule rewrite_module modules/mod_rewrite.so`
+sin `#` delante.
+
+**Causa 2 — el cliente no puede esperar.** No hace falta: `ajax.js` detecta el
+404 en `/gateway`, cambia a `index.php/gateway` y reintenta solo. Esa variante
+funciona sin reescritura gracias a `PATH_INFO`. Sólo verás un 404 en la consola
+del navegador la primera vez; después ya no.
+
+El `.htaccess` **no usa `RewriteBase` ni `ErrorDocument` con rutas absolutas**
+a propósito: ambos se resuelven contra el `DocumentRoot` y romperían la
+portabilidad en subcarpeta. `php tests/htaccess_test.php` lo verifica.
 
 ---
 

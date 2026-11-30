@@ -25,6 +25,47 @@ function line_out(string $icon, string $label, string $detail = ''): void
 echo "\nCyberOne — comprobación de entorno\n";
 echo str_repeat('=', 76) . "\n\n";
 
+// --- .htaccess: reglas que rompen la portabilidad -------------------------
+$htaccess = $root . '/.htaccess';
+if (!is_file($htaccess)) {
+    line_out('FAIL', '.htaccess', 'no existe: sin rutas amigables');
+    $fail++;
+} else {
+    $rules = (string) file_get_contents($htaccess);
+
+    // RewriteBase con "/" fija la raíz del servidor y rompe las subcarpetas.
+    if (preg_match('#^\s*RewriteBase\s+/\s*$#mi', $rules)) {
+        line_out('FAIL', '.htaccess RewriteBase /', 'rompe la portabilidad en subcarpeta');
+        $fail++;
+    } else {
+        line_out('OK  ', '.htaccess sin RewriteBase absoluto');
+        $ok++;
+    }
+
+    // ErrorDocument con ruta absoluta apunta al DocumentRoot, no al proyecto.
+    if (preg_match('#^\s*ErrorDocument\s+\d+\s+/#mi', $rules)) {
+        line_out('FAIL', '.htaccess ErrorDocument con ruta /', 'debe ser relativa o resolverse en PHP');
+        $fail++;
+    } else {
+        line_out('OK  ', '.htaccess sin ErrorDocument absoluto');
+        $ok++;
+    }
+
+    // Las reglas de reescritura del front controller
+    if (preg_match('#RewriteRule\s+\^\s+index\.php#i', $rules)) {
+        line_out('OK  ', '.htaccess reescribe a index.php');
+        $ok++;
+    } else {
+        line_out('FAIL', '.htaccess', 'falta la regla ^ -> index.php');
+        $fail++;
+    }
+}
+
+// --- Instalación -----------------------------------------------------------
+$install = (is_file($root . '/storage/INSTALL_YES')) ? 'instalado' : 'pendiente de /instalar';
+line_out('OK  ', 'Estado', $install);
+$ok++;
+
 // --- Versión de PHP -------------------------------------------------------
 $minPhp = '8.0.0';
 $recommended = '8.4.0';

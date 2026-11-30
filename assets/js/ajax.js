@@ -6,6 +6,27 @@
    ------------------------------------------------------------------------ */
 var XC = window.XC || { base: '', url: function (p) { return (this.base + '/' + String(p).replace(/^\/+/, '')); } };
 
+/* ------------------------------------------------------------------------
+   Resolución de endpoints.
+
+   Lo normal es que mod_rewrite esté activo y /gateway sea una ruta limpia.
+   Pero si Apache tiene AllowOverride None (o mod_rewrite apagado) el
+   .htaccess se ignora y /gateway devuelve 404. En ese caso se reescribe la
+   petición a index.php/gateway, que funciona sin reescritura porque
+   DirectoryIndex entrega index.php y PATH_INFO trae la ruta.
+
+   El modo elegido se recuerda durante toda la sesión de la página, así que
+   el coste es un único 404 la primera vez.
+   ------------------------------------------------------------------------ */
+var XC_ROUTE_MODE = 'pretty';   /* 'pretty' | 'fallback' */
+
+function xc_endpoint(nombre) {
+    if (XC_ROUTE_MODE === 'fallback') {
+        return XC.url('index.php/' + String(nombre).replace(/^\/+/, ''));
+    }
+    return XC.url(nombre);
+}
+
 /*
  * CyberOne v4.1.1 Beta
  * Powered By CyberOne
@@ -155,7 +176,7 @@ var ajax = {
 
         /* ajax */
         this.exe[a] = $.ajax({
-            url: XC.url('gateway'),
+            url: xc_endpoint('gateway'),
             data: data,
             type: 'post',
             dataType: 'json',
@@ -199,6 +220,15 @@ var ajax = {
                 }
             },
             error : function (e) {
+                /* 404 en /gateway: probablemente el .htaccess no se aplica.
+                   Se cambia a index.php/<ruta> y se reintenta una sola vez. */
+                if (e.status === 404 && XC_ROUTE_MODE === 'pretty') {
+                    XC_ROUTE_MODE = 'fallback';
+                    self.remove(x);
+                    cliente.out = false;
+                    return cmd.send();
+                }
+
                 cliente.error++;
                 self.remove(x);
                 $('#xconect').html("Off");

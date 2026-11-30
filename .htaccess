@@ -1,30 +1,56 @@
 #
 # CyberOne — .htaccess
 #
-# Reescritura única hacia index.php (front controller).
-# Funciona igual si el proyecto está en la raíz, en /chat o en cualquier
-# subcarpeta: las reglas son relativas al directorio de este archivo.
+# Todas las reglas son RELATIVAS al directorio de este archivo.
+# No se usa RewriteBase ni ninguna ruta absoluta al raíz del servidor:
+# el proyecto funciona igual en /, /chat, /chat_new o /a/b/c.
 #
+
+# Indice por defecto del directorio
+DirectoryIndex index.php
 
 Options -Indexes +FollowSymLinks
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /
 
-    # --- No reescribir peticiones reales ni directorios ------------------
+    # No hay RewriteBase a propósito. Con reglas relativas Apache resuelve
+    # la base a partir de la ruta del .htaccess, así que el mismo archivo
+    # vale para cualquier subcarpeta.
+    # (Si algún hosting exige RewriteBase, se puede poner aquí el nombre de
+    #  la carpeta, p. ej. "RewriteBase /chat_new/", pero no es necesario.)
+
+    # --- Zonas privadas ------------------------------------------------
+    # Nada de storage/ excepto storage/public/. Un almacenamiento que se
+    # pueda leer desde el navegador es un fallo de seguridad, así que aquí
+    # se corta en el servidor, no sólo en PHP.
+    RewriteRule ^storage/(?!public/).* - [F,L]
+
+    # El código fuente del instalador no se sirve nunca
+    RewriteRule ^install/(schema\.sql|css/|js/) - [F,L]
+
+    # Las plantillas y el código de la aplicación no se sirven directamente
+    RewriteRule ^app/ - [F,L]
+
+    # --- No reescribir peticiones reales ni directorios ----------------
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]
 
-    # --- Todo lo demás pasa por el front controller ----------------------
+    # --- Todo lo demás pasa por el front controller ---------------------
     RewriteRule ^ index.php [L]
 </IfModule>
 
+<IfModule !mod_rewrite.c>
+    # Sin mod_rewrite no hay rutas amigables. Mejor un error claro que un
+    # 404 desconcertante en /gateway.
+    ErrorDocument 404 "<h1>mod_rewrite no está activo</h1><p>Activa el módulo mod_rewrite de Apache y AllowOverride All para este directorio.</p>"
+</IfModule>
+
 # ---------------------------------------------------------------------------
-# Protección de archivos sensibles
+# Protección de archivos sensibles (relativo al directorio, no al raíz)
 # ---------------------------------------------------------------------------
-<FilesMatch "\.(local\.php|log|dat|sql|md|ini|bak|old|sh|lock)$">
+<FilesMatch "\.(local\.php|log|dat|sql|md|ini|bak|old|sh|lock|dist)$">
     Require all denied
 </FilesMatch>
 
@@ -32,10 +58,7 @@ Options -Indexes +FollowSymLinks
     Require all denied
 </Files>
 
-RedirectMatch 403 ^/storage/(?!public/).*$
-RedirectMatch 403 ^/install/(schema\.sql|css|js)/.*$
-
-# Impide leer este archivo, pero permite los .htaccess de subcarpetas
+# Impide leer los .htaccess, pero los de subcarpetas siguen aplicándose
 <Files ".htaccess">
     Require all denied
 </Files>
@@ -47,6 +70,9 @@ RedirectMatch 403 ^/install/(schema\.sql|css|js)/.*$
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
+    # Permissions-Policy también se envía desde app/lib/Security.php.
+    # Se repite aquí para que las páginas de error de Apache la lleven.
+    Header set Permissions-Policy "geolocation=(), camera=(), unload=(), microphone=(self)"
 </IfModule>
 
 # ---------------------------------------------------------------------------
@@ -63,4 +89,10 @@ RedirectMatch 403 ^/install/(schema\.sql|css|js)/.*$
     ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>
 
-ErrorDocument 404 /index.php
+# ---------------------------------------------------------------------------
+# Nota sobre ErrorDocument
+# ---------------------------------------------------------------------------
+# No se declara "ErrorDocument 404 /index.php": en Apache esa ruta es
+# absoluta respecto al DocumentRoot y rompería la portabilidad en subcarpeta
+# (mandaría a /index.php de la raíz del servidor). Los 404 de la aplicación
+# los resuelve el Router, que carga app/views/errors/404.php.
