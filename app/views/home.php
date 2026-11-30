@@ -26,6 +26,9 @@
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/dataTables.bootstrap.min.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/fonts/open_sans/open-sans.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v4/main.css') ?>" />
+		<!-- Capa de tema v5: se carga DESPUÉS de main.css y sólo redefine
+		     color, tipografía, radios y sombras. No cambia la estructura. -->
+		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v5/theme.css') ?>" />
         <link rel="stylesheet" type="text/css" href="<?= xc_url('assets/css/cookieconsent.min.css') ?>" /> 
         <link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/notifIt.css') ?>">
 		<style>
@@ -43,6 +46,17 @@ window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this
 /* Token CSRF de la sesión. Se manda con cada petición al gateway para que
    otra web no pueda reutilizar la sesión abierta del usuario. */
 window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token() : '') ?>;
+
+/* Tema, ANTES de pintar: si se espera al DOMContentLoaded, quien tenga el
+   modo oscuro guardado ve un destello blanco en cada carga. */
+(function () {
+    try {
+        var t = localStorage.getItem('xc-theme');
+        if (t === 'dark' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+        }
+    } catch (e) { /* localStorage bloqueado: se queda en automático */ }
+})();
 </script>
 </head>
 
@@ -72,6 +86,12 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 					</ul> <!-- -->
 					<div class="pull-right">
 						<ul class="nav navbar-nav navbar-right">
+							<li>
+								<a href="#" id="xc-theme-toggle" class="xc-theme-toggle" role="button"
+								   title="Cambiar tema" aria-label="Cambiar tema">
+									<i class="icofont-ui-theme"></i>
+								</a>
+							</li>
 							<li id="cntonline" class="hidden-sm usonline">
 								<a role="button">
 									<i class="icofont-users-alt-2" style="margin-right: -2px;"></i><span style="margin-top: -5px;" class="badge bg14">Online </span>
@@ -1372,6 +1392,8 @@ window.cookieconsent.initialise({
 
 </script> 
 <script type="text/javascript" src="<?= xc_url('assets/plugins/alertify/alertify.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_url('assets/js/theme.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_url('assets/js/a11y.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/main.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/ajax.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/funciones.js') ?>"></script>

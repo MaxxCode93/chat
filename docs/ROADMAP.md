@@ -174,18 +174,54 @@ porque en cuanto hay novedad la respuesta sale sin esperar al siguiente tick.
 Estado actual: `home.tpl` (67 KB), 28 `<script>` inline, 141 `id`, 3 copias de Bootstrap y 2 de jQuery.
 
 ### Sistema de diseño
-- [ ] Tokens: color, tipografía (Inter o system-ui), espaciado, radios, sombras
-- [ ] **Modo claro / oscuro / automático** persistido
-- [ ] Componentes: botón, input, modal, dropdown, toast, avatar, badge, skeleton, tooltip
-- [ ] Estados vacíos y de carga con *skeletons* en lugar de spinners
+- [x] Tokens: color, tipografía, espaciado, radios, sombras (variables CSS)
+- [x] **Modo claro / oscuro / automático** persistido
+- [x] Componentes: botón, input, modal, dropdown, avatar, badge, tabla, panel
+- [x] Estados vacíos con texto e icono (`.x-empty`)
+- [ ] *Skeletons* en lugar de spinners en las cargas
+- [ ] Tooltip propio
 
 ### Estructura
 - [ ] Layout responsive: sidebar de salas/amigos + panel de chat + lista de usuarios
 - [ ] Móvil: navegación por pestañas con gestos
-- [ ] `home.tpl` → plantillas + componentes con Vite
+- [ ] `home.php` → plantillas + componentes
 - [ ] Sustituir jQuery por JS moderno (módulos ES)
-- [ ] Accesibilidad: foco visible, `aria-*`, contraste AA, navegación por teclado, `prefers-reduced-motion`
+- [x] Accesibilidad: foco visible, contraste AAA, `prefers-reduced-motion`, región viva para avisos
 - [ ] Limpieza de assets duplicados (~15 MB recuperables)
+
+### Lo que se hizo (v5.0.5)
+
+**Una capa, no un rediseño desde cero.** `assets/css/v5/theme.css` se carga
+**después** de `v4/main.css` y sólo redefine color, tipografía, radios, sombras
+y espaciado. `main.css` tiene 2.898 líneas y `home.php` 1.381 con clases de
+Bootstrap 3 mezcladas con reglas propias: reescribir eso de golpe rompe la sala
+de mensajes, las listas, los modales y los formularios el mismo día. Con una
+capa, el cambio visual es completo y se puede revertir quitando un `<link>`.
+
+**Modo oscuro de verdad.** Todos los valores viven en variables CSS, así que el
+tema oscuro es un cambio de valores y no una segunda copia de las reglas. Se
+activa por preferencia del sistema (`prefers-color-scheme`) o a mano con un
+botón en la barra; la elección se guarda en `localStorage` y se aplica **antes
+de pintar**, para que quien tenga el modo oscuro no vea un destello blanco en
+cada carga.
+
+**Accesibilidad.** La v4 quitaba el foco del teclado en varios controles, lo que
+deja el chat inutilizable sin ratón. Ahora hay `:focus-visible` en todo, se
+respeta `prefers-reduced-motion` y el contraste del texto principal es 15:1
+(AAA). Además, `assets/js/a11y.js` copia cada aviso de alertify a una región
+`aria-live="polite"`: alertify no pone ni `role` ni `aria-live`, así que hasta
+ahora un lector de pantalla no anunciaba **nada** de lo que pasaba en el chat.
+
+**Muestra visual.** `preview-tema.html` en la raíz del repositorio monta la sala
+de mensajes, la lista de usuarios, el formulario, el ranking y los avisos con el
+tema nuevo. Sirve para comparar y para revisar cambios de CSS sin arrancar el
+chat (`php -S localhost:8000` y abrir `/preview-tema.html`).
+
+**Tests.** `tests/theme_test.php` (41 comprobaciones) fija lo que importa: que
+el tema siga siendo una capa (no toca la rejilla de Bootstrap ni recoloca la
+zona de mensajes), que el modo oscuro sólo redefina variables, que el contraste
+cumpla, que `theme.css` se cargue después de `main.css` y que la región viva no
+use `display:none` (con `display:none` los lectores no la leen).
 
 ### Detalles que se notan
 - [ ] Entrada de mensajes con autocompletado de `@usuario` y emojis
