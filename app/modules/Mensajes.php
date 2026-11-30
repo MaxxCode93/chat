@@ -1,6 +1,8 @@
 <?php
 namespace Server\Modules;
 
+use function Server\iscmd;
+
 // +------------------------------------------------------------------+
 // | Módulo: Mensajes
 // | Extraído de app/controllers/ChatGateway.php sin cambios de lógica.
@@ -11,17 +13,21 @@ namespace Server\Modules;
 trait Mensajes
 {
 function message()
- { global $db,$POST,$ret; 
- if (is_array($POST)) extract($POST); 
- $myself = $_SESSION['user_data']['id']; 
- $de = $_SESSION['user_data']['user_nick'];
+ { global $db,$POST,$POST_RAW,$ret;
+ if (is_array($POST)) extract($POST, EXTR_SKIP);
+ $myself = $_SESSION['user_data']['id'];
+ $de = $db->real_escape_string((string) $_SESSION['user_data']['user_nick']);
+ $from = (int) ($from ?? 0);
+ // El intérprete descodifica escape(msg); debe recibir el valor original y
+ // escapar DESPUÉS los argumentos que vayan a SQL, no antes de descodificar.
+ $rawMsg = isset($POST_RAW['msg']) && is_string($POST_RAW['msg']) ? $POST_RAW['msg'] : (string) ($msg ?? '');
  $priv = $this->get('user_priv'); 
  $stt = $_SESSION['user_data']['user_group']; 
  
   if ($this->get('mudo')=='1' && $from==0) { $ret['exe'][] = "write_msg|0|0|mudo|*** No tienes permitido escribir en la Sala Pública...|system"; 
  return; } 
  if ($from==0) { $db->query("UPDATE users SET user_mess=user_mess+1 WHERE id=".$myself); } 
- if (iscmd($msg)) { return; } $mudo=intval(getvar('mudo')); 
+ if (iscmd($rawMsg)) { return; } $mudo=intval(getvar('mudo'));
  if (($priv&128)!=128 && $mudo>time()) { $ret['exe'][] = "write_msg|0|0|mudo|*** La <b>Sala Pública</b> ha sido <b>muteada</b>...|system"; 
  return; } 
  $dtime=date("Y-m-d H:i:s"); 

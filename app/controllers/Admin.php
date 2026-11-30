@@ -232,6 +232,9 @@ function admin_accion(): void
 function admin_index(): void
 {
     require_once XC_ROOT . '/app/lib/Security.php';
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
 
     // Sin sesión de chat: al login.
     if (empty($_SESSION['user_data']['id'])) {
@@ -248,6 +251,11 @@ function admin_index(): void
 
         return;
     }
+
+    // La petición del panel es independiente del gateway: hay que abrir su
+    // propia conexión después de validar la sesión y los privilegios.
+    global $db, $conn;
+    require_once XC_ROOT . '/app/config/config.php';
 
     admin_accion();
 

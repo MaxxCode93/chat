@@ -1,10 +1,10 @@
 -- +------------------------------------------------------------------------+
 -- | CyberOne — esquema de la base de datos (Fase 2)
 -- +------------------------------------------------------------------------+
--- | Instalación limpia. Este archivo es idempotente: crea las tablas con
--- | DROP TABLE IF EXISTS, así que se puede reejecutar sin residuos.
+-- | Instalación limpia sobre una base de datos vacía. No elimina ni
+-- | sustituye tablas existentes; el instalador comprueba esto antes de usarlo.
 -- |
--- | Requisitos: MySQL 8.0+ / MariaDB 10.5+ con InnoDB.
+-- | Requisitos: MySQL 5.7+ / MariaDB 10.3+ con InnoDB.
 -- |
 -- | Decisiones de la Fase 2:
 -- |   - InnoDB en todas las tablas (antes había MyISAM mezclado, sin
@@ -25,7 +25,6 @@ SET time_zone = '+00:00';
 SET foreign_key_checks = 0;
 SET sql_mode = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';
 
-DROP TABLE IF EXISTS `admins`;
 CREATE TABLE `admins` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `id_us` int unsigned NOT NULL,
@@ -50,7 +49,6 @@ CREATE TABLE `admins` (
 INSERT INTO `admins` (`id`, `id_us`, `user_nick`, `user_priv`, `user_acp_priv`, `user_group`, `user_start`, `tpl_name`, `tpl_color`, `transfer_filter`, `online`, `zona`, `fecha`, `rem_token`, `expire_token`) VALUES
 (1,	1,	'admin',	255,	3,	16,	12,	'style-light.css',	'defecto.css',	0,	1,	'Usuarios',	'2020-05-27 12:00:00',	'',	'');
 
-DROP TABLE IF EXISTS `bwords`;
 CREATE TABLE `bwords` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `word` varchar(64) NOT NULL,
@@ -68,7 +66,6 @@ INSERT INTO `bwords` (`id`, `word`, `oper`) VALUES
 (6,	'puta',	'admin'),
 (7,	'maricon',	'admin');
 
-DROP TABLE IF EXISTS `banners`;
 CREATE TABLE `banners` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(128) NOT NULL,
@@ -77,7 +74,6 @@ CREATE TABLE `banners` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `blokings`;
 CREATE TABLE `blokings` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `user` varchar(20) NOT NULL,
@@ -87,7 +83,6 @@ CREATE TABLE `blokings` (
   KEY `user` (`user`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `chistes`;
 CREATE TABLE `chistes` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `chiste` varchar(1000) NOT NULL,
@@ -98,7 +93,6 @@ INSERT INTO `chistes` (`id`, `chiste`) VALUES
 (1, '¿Que hace un pato con una pata? Caerse.'),
 (2, 'Me da un cafe con leche corto. Se me ha roto la maquina, cambio.');
 
-DROP TABLE IF EXISTS `cmds`;
 CREATE TABLE `cmds` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `type` varchar(16) NOT NULL,
@@ -111,7 +105,6 @@ CREATE TABLE `cmds` (
   KEY `mtime` (`mtime`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `config`;
 CREATE TABLE `config` (
   `id` int unsigned NOT NULL,
   `reg_mail` varchar(50) NOT NULL DEFAULT '0',
@@ -131,7 +124,6 @@ CREATE TABLE `config` (
 INSERT INTO `config` (`id`, `reg_mail`, `mmto`, `mmto_date`, `smtp_host`, `smtp_user`, `smtp_pass`, `smtp_port`, `smtp_secure`, `fotos`, `audio`, `ytb`) VALUES
 (1,	'0',	0,	'May 23, 2020 01:00:00',	'localhost',	'admin@xenzona.cu',	'1234567',	25,	'',	1,	1,	0);
 
-DROP TABLE IF EXISTS `files`;
 CREATE TABLE `files` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `user` int unsigned NOT NULL,
@@ -141,7 +133,6 @@ CREATE TABLE `files` (
   KEY `user` (`user`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `friends`;
 CREATE TABLE `friends` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `id_f` int unsigned NOT NULL DEFAULT 0,
@@ -157,7 +148,6 @@ CREATE TABLE `friends` (
   KEY `para_estado` (`para`, `estado`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `ip_ban`;
 CREATE TABLE `ip_ban` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `ip` varchar(45) NOT NULL,
@@ -172,7 +162,6 @@ CREATE TABLE `ip_ban` (
 
 SET NAMES utf8mb4;
 
-DROP TABLE IF EXISTS `messages`;
 CREATE TABLE `messages` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `de` varchar(20) NOT NULL,
@@ -198,7 +187,6 @@ CREATE TABLE `mess` (
   KEY `para` (`para`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `staff`;
 CREATE TABLE `staff` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `op_id` int unsigned NOT NULL,
@@ -215,7 +203,6 @@ CREATE TABLE `staff` (
   KEY `op_id` (`op_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `system`;
 CREATE TABLE `system` (
   `item` varchar(40) NOT NULL,
   `content` varchar(600) NOT NULL DEFAULT '',
@@ -228,7 +215,6 @@ INSERT INTO `system` (`item`, `content`) VALUES
 ('site_name',	'CyberOne'),
 ('info',	'Tu Comunidad Favorita');
 
-DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `user_nick` varchar(20) NOT NULL,
@@ -269,7 +255,6 @@ CREATE TABLE `users` (
 INSERT INTO `users` (`id`, `user_nick`, `user_email`, `user_passw`, `user_sexo`, `user_age`, `acp`, `user_priv`, `user_mess`, `user_thumb`, `user_group`, `firma`, `mudo`, `user_last`, `user_ip`, `ip_long`, `user_status`, `user_online`, `user_cou`, `user_start`, `user_register`, `estatus`, `code`) VALUES
 (1,	'admin',	'{email_admin}',	'{admin_password}',	'm',	26,	1,	255,	3,	'default.png',	16,	'',	0,	1576286734,	'127.0.0.1',	'127.0.0.1',	1,	0,	'',	5,	'{admin_create_date}',	1,	'MaxCode20');
 
-DROP TABLE IF EXISTS `visitas`;
 CREATE TABLE `visitas` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `act` varchar(16) NOT NULL DEFAULT '',

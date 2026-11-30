@@ -79,7 +79,7 @@ function handle(): void
 {
     try {
         handle_interno();
-    } catch (Throwable $e) {
+    } catch (\Throwable $e) {
         error_log(sprintf(
             '[CyberOne] chat: %s: %s en %s:%d',
             get_class($e),
@@ -115,7 +115,7 @@ function handle_interno(): void
     // asignaciones de abajo creaban una copia local y los métodos seguían
     // viendo null.
     // ----------------------------------------------------------------------
-    global $ret, $db, $now, $POST;
+    global $ret, $db, $now, $POST, $POST_RAW;
 
     // ----------------------------------------------------------------------
     // Long-polling (Fase 4).
@@ -146,17 +146,15 @@ function handle_interno(): void
 
     $data = isset($_POST['data']) ? (string) $_POST['data'] : '';
 
-    // El cliente (assets/js/ajax.js::cmd.send) construye el payload con
-    // '\r\n' y lo pasa por encodeURI(). encodeURI NO escapa \r ni \n, así
-    // que al servidor llegan como saltos de línea reales, no como el texto
-    // "%0D%0A". Buscar el literal, como se hacía antes, devolvía un único
-    // trozo con todo el payload mezclado:
-    //   'login\r\nuser_nick=ana&user_passw=x'
-    // y parse_str dejaba act="login\r\nuser_nick=ana" — el login no
-    // funcionaba y los parámetros se perdían.
-    //
-    // Se aceptan las tres formas para no depender de cómo escape el cliente.
-    $data = str_replace(array('%0D%0A', '\r\n', '\n'), "\n", $data);
+    // Protocolo actual: cada valor va codificado por separado y las acciones
+    // se separan con CRLF real. No hay que separar un %0D%0A dentro de un
+    // valor codificado. Para clientes antiguos se siguen admitiendo los
+    // separadores literales que enviaban algunas versiones.
+    if (($_POST['codec'] ?? null) === '2' || ($_POST['codec'] ?? null) === 2) {
+        $data = str_replace("\r\n", "\n", $data);
+    } else {
+        $data = str_replace(["\r\n", '%0D%0A', '%0d%0a', '\r\n', '\n'], "\n", $data);
+    }
     $prts = explode("\n", $data); 
     $chat = new chat; 
     $haySesion = isset($_SESSION['user_data']['id']) && (int) $_SESSION['user_data']['id'] > 0;
@@ -166,8 +164,8 @@ function handle_interno(): void
     //   data = "act=login&user_nick=ana&user_passw=x" + '\r\n' + <siguiente>
     //
     // Cada línea es UNA acción con SUS parámetros, separados por '&'. El
-    // cliente (ajax.js::cmd.send) une 'k=v' con '&' dentro de cada comando
-    // y une los comandos con '\r\n' + encodeURI.
+    // cliente (ajax.js::cmd.send) codifica cada valor, une los pares con '&'
+    // y separa los comandos con CRLF.
     //
     // Antes se hacía parse_str($pt, $POST) dentro del bucle, lo que
     // SUSTITUÍA $POST en cada iteración: con un payload de varias líneas,
@@ -186,6 +184,11 @@ function handle_interno(): void
         if ($parametros === array()) {
             continue;
         }
+
+        // Las consultas preparadas y la verificación de contraseñas necesitan
+        // los valores originales; el resto del código heredado usa $POST ya
+        // escapado para sus consultas interpoladas.
+        $POST_RAW = $parametros;
 
         // Cada valor se escapa una sola vez, como antes, pero con el escape
         // de la CONEXIÓN en lugar de addslashes(). addslashes no sabe del

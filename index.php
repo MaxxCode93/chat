@@ -18,8 +18,8 @@ $routes = [
     // Chat y sesión
     'GET  /'                    => ['Home',          'index'],
     'GET  /iniciar-sesion'      => ['Home',          'index'],
-    'POST /gateway'             => ['ChatGateway',   'handle'],
-    'POST /gateway/{any}'       => ['ChatGateway',   'handle'],
+    'POST /gateway'             => ['ChatGateway',   'Server\\handle'],
+    'POST /gateway/{any}'       => ['ChatGateway',   'Server\\handle'],
 
     // Cuenta
     'GET  /activar/{code}'      => ['AuthActivate',  'code'],
@@ -37,6 +37,8 @@ $routes = [
     // Administración (se construirá en la fase 6)
     'GET  /panel'               => ['Admin', 'index'],
     'GET  /panel/{any}'         => ['Admin', 'index'],
+    'POST /panel'               => ['Admin', 'index'],
+    'POST /panel/{any}'         => ['Admin', 'index'],
 
     // Instalación
     'GET  /instalar'            => ['Install', 'index'],
@@ -110,7 +112,8 @@ if (!is_file($controllerFile)) {
 
 require $controllerFile;
 
-// Los controladores pueden estar en un namespace: se llama siempre al global
+// La ruta indica el nombre completo cuando el controlador usa un namespace
+// (p. ej. Server\\handle); las demás acciones siguen en el ámbito global.
 $callable = '\\' . ltrim($action, '\\');
 
 if (is_callable($callable)) {

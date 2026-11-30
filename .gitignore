@@ -17,8 +17,9 @@
 !/storage/cache/.gitkeep
 !/storage/sessions/.gitkeep
 
-# --- Temporales de subida --------------------------------------------------
+# --- Temporales de subida e instalación -----------------------------------
 /storage/temp/*
+/storage/install.lock
 
 # --- Archivos subidos por usuarios -----------------------------------------
 /storage/public/files/*
@@ -52,6 +53,8 @@
 dist/
 build/
 .cache/
+__pycache__/
+*.py[cod]
 .DS_Store
 Thumbs.db
 *.log

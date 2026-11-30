@@ -1,6 +1,8 @@
 <?php
 namespace Server\Modules;
 
+use function Server\thelog;
+
 // +------------------------------------------------------------------+
 // | Módulo: Perfil
 // | Extraído de app/controllers/ChatGateway.php sin cambios de lógica.
@@ -70,22 +72,24 @@ $ret['exe'][]="alertas|chk_email";
  else{ $ret['exe'][] = "changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".$firma; } }
 
 function chgpassw()
-{ global $db,$POST,$ret; 
-if (is_array($POST)) extract($POST); 
-$myself = $_SESSION['user_data']['id']; $actual = $_SESSION['user_data']['user_passw']; 
-// El formulario (#chgpassw en home.php) sólo manda changePass1 y
-// changePass2: comprobar un tercero inexistente hacía que la función
-// saliera siempre sin cambiar nada.
-if (!isset($changePass1, $changePass2) || trim($changePass1)=='' || trim($changePass2)=='') { $ret['exe'][] = "myalert|Complete todos los campos";
-return; } 
-if (strlen($changePass1)<6 || strlen($changePass2)<6) { $ret['exe'][] = "myalert|Las contrase&ntilde;as deben contener minimo 6 caracteres"; 
-return; } 
-if (!xc_verify($changePass1, (string)$actual)) { $ret['exe'][] = "myalert|La contrase&ntilde;a actual no coincide"; 
-return; } 
-// El formulario no tiene campo de confirmación (sólo changePass1 y
-// changePass2), así que aquí no hay nada que comparar. Antes se comparaba
-// con $changePass3, que no existe: warning en PHP 8 y la función seguía.
-$nuevoHash = xc_hash($changePass2);
+{ global $db,$POST,$POST_RAW,$ret;
+if (is_array($POST)) extract($POST);
+$myself = $_SESSION['user_data']['id']; $actual = $_SESSION['user_data']['user_passw'];
+// Las contraseñas no se comparan ni se hashean en su forma escapada para SQL.
+$primera = isset($POST_RAW['changePass1']) && is_string($POST_RAW['changePass1']) ? $POST_RAW['changePass1'] : (string) ($changePass1 ?? '');
+$segunda = isset($POST_RAW['changePass2']) && is_string($POST_RAW['changePass2']) ? $POST_RAW['changePass2'] : (string) ($changePass2 ?? '');
+if (trim($primera)=='' || trim($segunda)=='') { $ret['exe'][] = "myalert|Complete todos los campos";
+return; }
+// Una cuenta antigua puede tener una clave anterior más corta. Exigir la
+// longitud mínima sólo a la nueva para no impedir que la actualice.
+if (strlen($segunda)<6) { $ret['exe'][] = "myalert|La contrase&ntilde;a nueva debe contener minimo 6 caracteres";
+return; }
+if (strlen($segunda)>72 || strpos($segunda, "\0") !== false) { $ret['exe'][] = "myalert|La contrase&ntilde;a no es valida";
+return; }
+if (!xc_verify($primera, (string)$actual) && !xc_verify((string) ($changePass1 ?? ''), (string)$actual)) { $ret['exe'][] = "myalert|La contrase&ntilde;a actual no coincide";
+return; }
+// El formulario sólo tiene contraseña actual y nueva, sin confirmación.
+$nuevoHash = xc_hash($segunda);
 $stmtPass = $db->prepare("UPDATE users SET user_passw=? WHERE id=?");
 $okPass = false;
 if ($stmtPass) { $stmtPass->bind_param('si', $nuevoHash, $myself); $okPass = $stmtPass->execute(); $stmtPass->close(); }

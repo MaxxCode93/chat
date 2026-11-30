@@ -56,9 +56,13 @@ $ret['exe'][] = "start_complete";
  }
 
 function login()
-{ 
-global $db,$ret,$POST,$now; 
-if (is_array($POST)) extract($POST); 
+{
+global $db,$ret,$POST,$POST_RAW,$now;
+if (is_array($POST)) extract($POST, EXTR_SKIP);
+// El gateway conserva la entrada original junto a la versión escapada: la
+// consulta preparada y password_verify no deben recibir texto SQL escapado.
+$rawNick = isset($POST_RAW['user_nick']) && is_string($POST_RAW['user_nick']) ? $POST_RAW['user_nick'] : (string) ($user_nick ?? '');
+$rawPass = isset($POST_RAW['user_passw']) && is_string($POST_RAW['user_passw']) ? $POST_RAW['user_passw'] : (string) ($user_passw ?? '');
 $browsers = array('OPR'			=> 'Opera', 'Flock'			=> 'Flock', 'Edge'			=> 'Spartan', 'Chrome'		=> 'Google Chrome', 'Opera.*?Version'	=> 'Opera', 'Opera'			=> 'Opera', 'MSIE'			=> 'Internet Explorer', 'Internet Explorer'	=> 'Internet Explorer', 'Trident.* rv'	=> 'Internet Explorer', 'Shiira'		=> 'Shiira', 'Firefox'		=> 'Firefox', 'Chimera'		=> 'Chimera', 'Phoenix'		=> 'Phoenix', 'Firebird'		=> 'Firebird', 'Camino'		=> 'Camino', 'Netscape'		=> 'Netscape', 'OmniWeb'		=> 'OmniWeb', 'Safari'		=> 'Safari', 'Mozilla'		=> 'Mozilla', 'Konqueror'		=> 'Konqueror', 'icab'			=> 'iCab', 'Lynx'			=> 'Lynx', 'Links'			=> 'Links', 'hotjava'		=> 'HotJava', 'amaya'			=> 'Amaya', 'IBrowse'		=> 'IBrowse', 'Maxthon'		=> 'Maxthon', 'Ubuntu'		=> 'Ubuntu Web Browser'); $platforms = array('windows nt 10.0'	=> 'Windows 10', 'windows nt 6.3'	=> 'Windows 8.1', 'windows nt 6.2'	=> 'Windows 8', 'windows nt 6.1'	=> 'Windows 7', 'windows nt 6.0'	=> 'Windows Vista', 'windows nt 5.2'	=> 'Windows 2003', 'windows nt 5.1'	=> 'Windows XP', 'windows nt 5.0'	=> 'Windows 2000', 'windows nt 4.0'	=> 'Windows NT 4.0', 'winnt4.0'			=> 'Windows NT 4.0', 'winnt 4.0'			=> 'Windows NT', 'winnt'				=> 'Windows NT', 'windows 98'		=> 'Windows 98', 'win98'				=> 'Windows 98', 'windows 95'		=> 'Windows 95', 'win95'				=> 'Windows 95', 'windows phone'			=> 'Windows Phone', 'windows'			=> 'Unknown Windows OS', 'android'			=> 'Android', 'blackberry'		=> 'BlackBerry', 'iphone'			=> 'iOS', 'ipad'				=> 'iOS', 'ipod'				=> 'iOS', 'os x'				=> 'Mac OS X', 'ppc mac'			=> 'Power PC Mac', 'freebsd'			=> 'FreeBSD', 'ppc'				=> 'Macintosh', 'linux'				=> 'Linux', 'debian'			=> 'Debian', 'sunos'				=> 'Sun Solaris', 'beos'				=> 'BeOS', 'apachebench'		=> 'ApacheBench', 'aix'				=> 'AIX', 'irix'				=> 'Irix', 'osf'				=> 'DEC OSF', 'hp-ux'				=> 'HP-UX', 'netbsd'			=> 'NetBSD', 'bsdi'				=> 'BSDi', 'openbsd'			=> 'OpenBSD', 'gnu'				=> 'GNU/Linux', 'unix'				=> 'Unknown Unix OS', 'symbian' 			=> 'Symbian OS'); $browser = null; $platform = null; if (isset($_SERVER['HTTP_USER_AGENT'])) {$agent = trim($_SERVER['HTTP_USER_AGENT']); foreach ($browsers as $key => $val) {if (preg_match('|'.$key.'.*?([0-9\.]+)|i', $agent, $match)) {$browser = $val; break; } } foreach ($platforms as $key => $val) {if (preg_match('|'.preg_quote($key).'|i', $agent)) {$platform = $val; break; } } } 
 $ret['debug'] = $platform; 
 // Sentencia preparada: $user_nick viene del formulario de login y aquí se
@@ -67,22 +71,29 @@ $ret['debug'] = $platform;
 $stmtLogin = $db->prepare("SELECT * FROM users WHERE user_nick=? LIMIT 1");
 $exist = false;
 if ($stmtLogin) {
-    $stmtLogin->bind_param('s', $user_nick);
+    $stmtLogin->bind_param('s', $rawNick);
     $stmtLogin->execute();
     $exist = $stmtLogin->get_result();
 }
- if ($user=$exist->fetch_array(MYSQLI_ASSOC)){ if (xc_verify($user_passw, (string)$user['user_passw'])) {
- // Migracion transparente: cuentas con MD5 antiguo pasan a bcrypt/argon2 al entrar
- if (xc_needs_rehash((string)$user['user_passw'])) {
-     $nuevoHash = xc_hash($user_passw);
+ if ($exist && ($user=$exist->fetch_array(MYSQLI_ASSOC))){
+ // Versiones anteriores podían hashear la contraseña ya escapada. Si coincide
+ // sólo así, conservar el acceso y migrarla al valor original al entrar.
+ $legacyEscaped = !xc_verify($rawPass, (string)$user['user_passw'])
+     && $rawPass !== (string) ($user_passw ?? '')
+     && xc_verify((string) $user_passw, (string)$user['user_passw']);
+ if ($legacyEscaped || xc_verify($rawPass, (string)$user['user_passw'])) {
+ // Migración transparente: hashes antiguos y contraseñas escapadas se actualizan.
+ if ($legacyEscaped || xc_needs_rehash((string)$user['user_passw'])) {
+     $nuevoHash = xc_hash($rawPass);
      $stmtRehash = $db->prepare("UPDATE users SET user_passw=? WHERE id=?");
      if ($stmtRehash) { $stmtRehash->bind_param('si', $nuevoHash, $user['id']); $stmtRehash->execute(); $stmtRehash->close(); $user['user_passw'] = $nuevoHash; }
  }
  // Evita fijacion de sesion al autenticarse
  session_regenerate_id(true);
- $info=new info; $dataip=$info->dataip(); 
+ // Los métodos de info pasaron a este trait; usar el objeto chat que los contiene.
+ $info=$this; $dataip=$info->dataip();
  if ($user['user_priv']==0){ $ips=''; 
- foreach ($dataip as $ip){ $ips.=" OR ip LIKE '%".$ip."%'"; } 
+ foreach ($dataip as $ip){ if ($ip !== '0') $ips.=" OR ip LIKE '%".$ip."%'"; }
  $qry=$db->query("SELECT * FROM ip_ban WHERE user='".$user_nick."' ".$ips);
  if ($dan=$qry->fetch_array(MYSQLI_ASSOC)){ unset($user); 
  return $ret['exe'][]="log_error|2"; } 
@@ -103,7 +114,7 @@ return $ret['exe'][]="log_error|3";
 }
 }
  $newr = array( '883848' => 225, '223823' => 108 ); 
- if ($newr[$user['user_nick']]) { $cou = $newr[$user['user_nick']]; }
+ if (isset($newr[$user['user_nick']])) { $cou = $newr[$user['user_nick']]; }
  else{ $cou = $info->getcou($info->getip()); } $db->query("UPDATE users SET user_last=$now, user_ip='".$dataip[0]."', user_status='1', user_online='1', user_cou='".$cou."' WHERE id=".$user['id']); }
  else{ unset($user); return $ret['exe'][]="log_error|1"; } }
  else{ unset($user); return $ret['exe'][]="log_error|0"; } 
@@ -171,13 +182,17 @@ $ret['exe'][]="topic|".getvar('topic');
  myfiles($user['id']); $bloqueados = $db->query("SELECT * FROM blokings WHERE user=".$user['id']); 
  while ($bloking=$bloqueados->fetch_array(MYSQLI_ASSOC)) { $ret['exe'][] = "bloquear|".$bloking['bloking']; } $ret['svr']=$last_server; } }
 
-function signup(){ global $db,$conn,$ret,$POST; 
- if (is_array($POST)) extract($POST); 
-// Igual que en login: el nick y el correo llegan del formulario público.
+function signup(){ global $db,$conn,$ret,$POST,$POST_RAW;
+ if (is_array($POST)) extract($POST);
+ $rawNick = isset($POST_RAW['user_nick']) && is_string($POST_RAW['user_nick']) ? $POST_RAW['user_nick'] : (string) ($user_nick ?? '');
+ $rawEmail = isset($POST_RAW['user_email']) && is_string($POST_RAW['user_email']) ? $POST_RAW['user_email'] : (string) ($user_email ?? '');
+ $rawPass = isset($POST_RAW['user_passw']) && is_string($POST_RAW['user_passw']) ? $POST_RAW['user_passw'] : (string) ($user_passw ?? '');
+ $rawPassRepeat = isset($POST_RAW['user_passw_reper']) && is_string($POST_RAW['user_passw_reper']) ? $POST_RAW['user_passw_reper'] : (string) ($user_passw_reper ?? '');
+// Igual que en login: las sentencias preparadas reciben los valores originales.
 $stmtNick = $db->prepare("SELECT id FROM users WHERE user_nick=? LIMIT 1");
 $exist = false;
 if ($stmtNick) {
-    $stmtNick->bind_param('s', $user_nick);
+    $stmtNick->bind_param('s', $rawNick);
     $stmtNick->execute();
     $exist = $stmtNick->get_result();
 }
@@ -186,16 +201,18 @@ if ($stmtNick) {
  $stmtMail = $db->prepare("SELECT id FROM users WHERE user_email=? LIMIT 1");
  $exist_email = false;
  if ($stmtMail) {
-     $stmtMail->bind_param('s', $user_email);
+     $stmtMail->bind_param('s', $rawEmail);
      $stmtMail->execute();
      $exist_email = $stmtMail->get_result();
  }
  
  if ($exist_email && $exist_email->num_rows>0){ $ret['exe'][] = "signup|1|El email ya esta en uso..."; 
  return; } 
- if (strlen($user_passw)<6 || strlen($user_passw_reper)<6) { $ret['exe'][] = "signup|1|La contrase&ntilde;a debe contener 6 caracteres minimo..."; 
- return; } 
- if ($user_passw!=$user_passw_reper){ $ret['exe'][] = "signup|1|Las contrase&ntilde;as no coinciden..."; 
+ if (strlen($rawPass)<6 || strlen($rawPassRepeat)<6) { $ret['exe'][] = "signup|1|La contrase&ntilde;a debe contener 6 caracteres minimo...";
+ return; }
+ if (strlen($rawPass)>72 || strpos($rawPass, "\0") !== false) { $ret['exe'][] = "signup|1|La contrase&ntilde;a no es valida...";
+ return; }
+ if ($rawPass!=$rawPassRepeat){ $ret['exe'][] = "signup|1|Las contrase&ntilde;as no coinciden...";
  return; } 
  if ($user_sexo=='?'){ $ret['exe'][] = "signup|1|Seleccione un sexo..."; 
  return; } 
@@ -203,11 +220,11 @@ if ($stmtNick) {
  return; } 
  if (strlen($user_nick)<3){ $ret['exe'][] = "signup|1|El nombre tiene que contener 3 caracteres o mas..."; 
  return; } 
- $info=new info; 
+ $info=$this;
  $dataip=$info->dataip(); 
  $ips=''; 
- foreach ($dataip as $ip){ 
- $ips.=" OR ip LIKE '%".$ip."%'"; 
+ foreach ($dataip as $ip){
+ if ($ip !== '0') $ips.=" OR ip LIKE '%".$ip."%'";
  } 
  $qry=$db->query("SELECT * FROM ip_ban WHERE user='".$user_nick."' ".$ips);
   if ($qry->num_rows>0){ 
@@ -216,7 +233,9 @@ if ($stmtNick) {
  }
  $user_thumb="default.png";
  $activation=bin2hex(random_bytes(16));
- $new = array( 'user_nick' => $user_nick, 'user_passw' => xc_hash($user_passw), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'user_register' => date("d-m-Y h:i:s a"), 'user_ip' => $dataip[0], 'code' => $activation ); 
+ // El esquema usa modo estricto: firma no tiene valor por defecto y la
+ // fecha debe caber en user_register (19 caracteres).
+ $new = array( 'user_nick' => $user_nick, 'user_passw' => xc_hash($rawPass), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'firma' => '', 'user_register' => date("d-m-Y H:i:s"), 'user_ip' => $dataip[0], 'code' => $activation );
  $user = insert('users',$new);  
 //busca registro por email
  $sql2 = $db->query("SELECT * FROM config");
@@ -297,28 +316,52 @@ if (is_array($POST)) extract($POST);
 $myself = $_SESSION['user_data']['id']; 
 insert('cmds',array('type'=>'exe','mfrom'=>$myself,'mdest'=>$to,'cmd'=>"nopv_acept|$to|$myself")); }
 
-function getip(){ 
-$ii='0.0.0.0'; 
-if (getenv("REMOTE_ADDR")) $ii=getenv("REMOTE_ADDR"); 
-elseif (getenv("HTTP_X_FORWARDED_FOR")) $ii=getenv("HTTP_X_FORWARDED_FOR"); 
-elseif (getenv("HTTP_CLIENT_IP")) $ii=getenv("HTTP_CLIENT_IP"); 
+function getip(){
+$ii='0.0.0.0';
+foreach (['REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP'] as $key) {
+    $value = $_SERVER[$key] ?? getenv($key);
+    if (is_string($value) && $value !== '') { $ii = $value; break; }
+}
 return $ii;
 }
 
-function dataip($mip=''){ 
-if (isset($_POST['remote_ip'])) return $_POST['remote_ip']; 
+function dataip($mip=''){
+// No aceptar remote_ip del formulario: el cliente podría suplantar su IP y
+// esquivar un baneo. Los valores usados en SQL se validan como IP reales.
 $a=array("HTTP_CLIENT_IP","HTTP_X_FORWARDED_FOR","REMOTE_ADDR");
-$r=array(); 
-if ($mip==''){ foreach($a as $i1){ $m=(getenv($i1))?getenv($i1):""; 
-if ($m!=''){ $m1=explode(",",$m); 
-foreach($m1 as $kk){ $kk=trim($kk); 
-array_push($r,dechex(ip2long($kk))); } } } } 
-else { array_push($r,dechex(ip2long($mip))); } return $r; }
+$r=array();
+if ($mip=='') {
+    foreach ($a as $key) {
+        $m = $_SERVER[$key] ?? getenv($key);
+        if (!is_string($m) || $m === '') continue;
+        foreach (explode(',', $m) as $kk) {
+            $kk = trim($kk);
+            if (filter_var($kk, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) $r[] = dechex(ip2long($kk));
+            elseif (filter_var($kk, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) $r[] = $kk;
+        }
+    }
+} elseif (filter_var($mip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+    $r[] = dechex(ip2long($mip));
+} elseif (filter_var($mip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+    $r[] = $mip;
+}
+return $r !== [] ? $r : ['0'];
+}
 
 function getcou($w='')
-{ require_once XC_ROOT . '/app/lib/GeoIP.php'; 
-$theip=($w!='')?$w:$this->getip(); 
-$gi = geoip_open(XC_ROOT . '/storage/public/geoip/GeoIP.dat',0); 
-return geoip_country_id_by_addr($gi,$theip); }
+{
+    // GeoIP.dat es opcional y no se distribuye con el repositorio. Si falta,
+    // usar país desconocido en vez de impedir el login de toda la instalación.
+    $file = XC_ROOT . '/storage/public/geoip/GeoIP.dat';
+    if (!is_readable($file)) {
+        return 0;
+    }
+    require_once XC_ROOT . '/app/lib/GeoIP.php';
+    $theip = ($w != '') ? $w : $this->getip();
+    $gi = geoip_open($file, 0);
+    $country = geoip_country_id_by_addr($gi, $theip);
+    geoip_close($gi);
+    return $country;
+}
 
 }

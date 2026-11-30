@@ -1,6 +1,8 @@
 <?php
 namespace Server\Modules;
 
+use function Server\thelog;
+
 // +------------------------------------------------------------------+
 // | Módulo: Moderacion
 // | Extraído de app/controllers/ChatGateway.php sin cambios de lógica.

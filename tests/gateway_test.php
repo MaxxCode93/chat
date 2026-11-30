@@ -130,6 +130,7 @@ $cases = [
 // de suponerlos: si el cliente manda `us`, el caso tiene que mandar `us`.
 $casosConSesion = [
     // Los nombres salen de cmd.add() en assets/js/main.js.
+    ['message', ['from' => 0, 'msg' => 'hola%20mundo', 'ap' => 'abc', 'format' => '000#000000'], 'mensaje público con sesión'],
     ['write', ['dest' => 0, 'wri' => 1], 'indicador de escritura'],
     ['changedata', ['status' => 1, 'sexo' => 'm', 'edad' => 20, 'firma' => '', 'email' => 'a@b.c'], 'cambiar perfil'],
     ['chgpassw', ['changePass1' => 'secret', 'changePass2' => 'nueva123'], 'cambiar contraseña'],
@@ -247,8 +248,8 @@ check(
     'index.php responde 503 cuando falta el controlador'
 );
 check(
-    !preg_match('/http_response_code\(503\)/', $gateway),
-    'el gateway NO devuelve 503 (un 503 apunta a conexión o a enrutado)'
+    !preg_match('/http_response_code\(503\)/', $gatewaySrc),
+    'el controlador del gateway no establece 503'
 );
 
 echo "\nCon sesión iniciada\n";
