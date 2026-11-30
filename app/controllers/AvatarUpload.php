@@ -29,9 +29,13 @@ function store(): void
     require_once XC_ROOT . '/app/lib/ImageResizer.php'; 
     $img=new resize;
     $img->foto(xc_path('temp') . "/$newname");
-    $img->create_thumb("XC_ROOT . '/storage/public/avatars/44/$newname",44,42);
-    $img->create_thumb("XC_ROOT . '/storage/public/avatars/44/$newname",200,200);
-    $img->create("XC_ROOT . '/storage/public/avatars/44/$newname",450);
+    // Las rutas de destino iban DENTRO de la cadena ("XC_ROOT . '/...'"):
+    // ImageResizer recibía un literal inexistente, así que no se generaba
+    // ninguna miniatura y el avatar nunca llegaba a storage/public.
+    // Cada tamaño va a su carpeta, que es la que lee xc_public('avatars/N/').
+    $img->create_thumb(XC_ROOT . '/storage/public/avatars/44/' . $newname, 44, 42);
+    $img->create_thumb(XC_ROOT . '/storage/public/avatars/200/' . $newname, 200, 200);
+    $img->create(XC_ROOT . '/storage/public/avatars/450/' . $newname, 450);
     @unlink(xc_path('temp') . "/$newname");
     $upd = $db->query("UPDATE users SET user_thumb='".$newname."' WHERE id=".$myself);
     $qry2=$db->query("UPDATE messages SET thumb='$newname' WHERE de='$yo'"); 
@@ -43,9 +47,12 @@ function store(): void
     exit(json_encode($return));
     }elseif ($upd){ if ($_SESSION['user_data']['user_thumb']){ 
     if ($_SESSION['user_data']['user_thumb']!='default.png'){
-    @unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
-    @unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
-    @unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
+    // Tres unlink idénticos que además no borraban nada (la ruta estaba
+    // dentro de la cadena). Hay que borrar el avatar anterior de cada
+    // tamaño, que es donde vive realmente.
+    foreach (['44', '200', '450'] as $tamano) {
+        @unlink(XC_ROOT . '/storage/public/avatars/' . $tamano . '/' . $_SESSION['user_data']['user_thumb']);
+    }
     } 
     } 
     $_SESSION['user_data']['user_thumb'] = $newname;

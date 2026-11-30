@@ -42,26 +42,120 @@ const ACCIONES_ANONIMAS = ['start', 'login', 'signup', 'bwords', 'rpass', 'rcode
  * handle() — punto de entrada del chat (antiguo server.php).
  * El protocolo con el cliente no cambia: POST data=act=...&...
  */
+/**
+ * Envuelve la ejecución del gateway.
+ *
+ * Con display_errors a 0 (ver app/lib/Security.php), cualquier excepción
+ * no capturada dejaba un 500 con el cuerpo vacío: el cliente se quedaba
+ * con "xconect: Off" y en la consola sólo aparecía un 500 sin explicación.
+ * Aquí se registra el error completo en storage/logs/php-error.log y se
+ * devuelve un JSON válido con la forma que el cliente ya entiende, para que
+ * la sesión no se rompa y el fallo quede localizable.
+ */
 function handle(): void
 {
+    try {
+        handle_interno();
+    } catch (Throwable $e) {
+        error_log(sprintf(
+            '[CyberOne] chat: %s: %s en %s:%d',
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        ));
+
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+
+        echo json_encode([
+            'exe' => ['write_msg|0|0|sys|Ha ocurrido un error en el chat. Recarga la página.|system'],
+            'errors' => 1,
+        ]);
+    }
+}
+
+function handle_interno(): void
+{
+    // ----------------------------------------------------------------------
+    // Estas tres variables las define app/config/config.php en ámbito GLOBAL
+    // ($ret, $db, $now). Hasta la Fase 1, el gateway era un script que se
+    // incluía directamente y las veía por estar en el mismo ámbito. Al
+    // convertirlo en función, dejaron de estar a la vista: PHP las creaba
+    // como null y `$db->query(...)` lanzaba
+    //   "Call to a member function query() on null"
+    // que es el 500 que se veía en la consola del navegador.
+    //
+    // $POST también: es donde se publica el comando actual para que los
+    // métodos del chat lo lean con extract($POST). Sin el global, las
+    // asignaciones de abajo creaban una copia local y los métodos seguían
+    // viendo null.
+    // ----------------------------------------------------------------------
+    global $ret, $db, $now, $POST;
 
     $data = isset($_POST['data']) ? (string) $_POST['data'] : '';
-    $prts = explode("%0D%0A", $data); 
+
+    // El cliente (assets/js/ajax.js::cmd.send) construye el payload con
+    // '\r\n' y lo pasa por encodeURI(). encodeURI NO escapa \r ni \n, así
+    // que al servidor llegan como saltos de línea reales, no como el texto
+    // "%0D%0A". Buscar el literal, como se hacía antes, devolvía un único
+    // trozo con todo el payload mezclado:
+    //   'login\r\nuser_nick=ana&user_passw=x'
+    // y parse_str dejaba act="login\r\nuser_nick=ana" — el login no
+    // funcionaba y los parámetros se perdían.
+    //
+    // Se aceptan las tres formas para no depender de cómo escape el cliente.
+    $data = str_replace(array('%0D%0A', '\r\n', '\n'), "\n", $data);
+    $prts = explode("\n", $data); 
     $chat = new chat; 
     $haySesion = isset($_SESSION['user_data']['id']) && (int) $_SESSION['user_data']['id'] > 0;
 
-    if (!isset($ret['errors'])) 
-    	foreach($prts as $pt)
-    	{ if ($pt!=''){ parse_str($pt,$POST); 
-    foreach($POST as $k=>$v){ $POST[$k]=addslashes($v); } 
-    extract($POST);
-     $accion = isset($act) ? (string) $act : '';
-     if ($accion !== '' 
-         && in_array($accion, ACCIONES_PUBLICAS, true)
-         && method_exists($chat, $accion)
-         && ($haySesion || in_array($accion, ACCIONES_ANONIMAS, true))) {
-         $chat->$accion();
-     } } } 
+    // Cómo viaja la orden:
+    //
+    //   data = "act=login&user_nick=ana&user_passw=x" + '\r\n' + <siguiente>
+    //
+    // Cada línea es UNA acción con SUS parámetros, separados por '&'. El
+    // cliente (ajax.js::cmd.send) une 'k=v' con '&' dentro de cada comando
+    // y une los comandos con '\r\n' + encodeURI.
+    //
+    // Antes se hacía parse_str($pt, $POST) dentro del bucle, lo que
+    // SUSTITUÍA $POST en cada iteración: con un payload de varias líneas,
+    // act=login (línea 1) se perdía al procesar user_nick (línea 2) y el
+    // login no llegaba a ejecutarse. Ahora se parsea cada línea en un array
+    // propio y se ejecuta con sus parámetros completos.
+    if (!isset($ret['errors']))
+    foreach ($prts as $pt) {
+        if (trim($pt) === '') {
+            continue;
+        }
+
+        $parametros = array();
+        parse_str($pt, $parametros);
+
+        if ($parametros === array()) {
+            continue;
+        }
+
+        // Cada valor se escapa una sola vez, como antes.
+        foreach ($parametros as $k => $v) {
+            $parametros[$k] = is_string($v) ? addslashes($v) : $v;
+        }
+
+        // $POST es la variable global que leen los métodos del chat (hacen
+        // extract($POST)), así que se publica el comando actual.
+        $POST = $parametros;
+
+        $accion = isset($parametros['act']) ? (string) $parametros['act'] : '';
+
+        if ($accion !== ''
+            && in_array($accion, ACCIONES_PUBLICAS, true)
+            && method_exists($chat, $accion)
+            && ($haySesion || in_array($accion, ACCIONES_ANONIMAS, true))) {
+            $chat->$accion();
+        }
+    }
+
      $svr = isset($_POST['svr']) ? (int) $_POST['svr'] : 0; 
      $myself=(isset($_SESSION['user_data']))?$_SESSION['user_data']['id']:0; 
      $counter = (isset($_SESSION['counter']))?$_SESSION['counter']:0; 
@@ -128,18 +222,22 @@ $users = $db->query("SELECT * FROM users");
 $ret['act']['stats']['total'] = $users->num_rows; 
 $masculino = $db->query("SELECT * FROM users WHERE user_sexo='m'"); 
 $ret['act']['stats']['masculino'] = $masculino->num_rows; 
-$get_media = $db->query("SELECT * FROM config"); 
-$row_m=$get_media->fetch_array(MYSQLI_ASSOC);
-$ret['act']['media']['fotos'] = $row_m['fotos']; 
-$ret['act']['media']['audio'] = $row_m['audio']; 
-$ret['act']['media']['ytb'] = $row_m['ytb']; 
+$get_media = $db->query("SELECT * FROM config");
+// config tiene una sola fila, pero puede no existir (base recién creada sin
+// pasar por el instalador). fetch_array() devuelve false y leer una clave
+// sobre false es un warning en PHP 8; con los valores por defecto el chat
+// funciona igual en vez de llenar el log.
+$row_m = ($get_media ? $get_media->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$ret['act']['media']['fotos'] = $row_m['fotos'] ?? 1;
+$ret['act']['media']['audio'] = $row_m['audio'] ?? 1;
+$ret['act']['media']['ytb']   = $row_m['ytb']   ?? 0; 
 $ret['exe'][] = "start_complete";
  } 
 
 function login()
 { 
 global $db,$ret,$POST,$now; 
-extract($POST); 
+if (is_array($POST)) extract($POST); 
 $browsers = array('OPR'			=> 'Opera', 'Flock'			=> 'Flock', 'Edge'			=> 'Spartan', 'Chrome'		=> 'Google Chrome', 'Opera.*?Version'	=> 'Opera', 'Opera'			=> 'Opera', 'MSIE'			=> 'Internet Explorer', 'Internet Explorer'	=> 'Internet Explorer', 'Trident.* rv'	=> 'Internet Explorer', 'Shiira'		=> 'Shiira', 'Firefox'		=> 'Firefox', 'Chimera'		=> 'Chimera', 'Phoenix'		=> 'Phoenix', 'Firebird'		=> 'Firebird', 'Camino'		=> 'Camino', 'Netscape'		=> 'Netscape', 'OmniWeb'		=> 'OmniWeb', 'Safari'		=> 'Safari', 'Mozilla'		=> 'Mozilla', 'Konqueror'		=> 'Konqueror', 'icab'			=> 'iCab', 'Lynx'			=> 'Lynx', 'Links'			=> 'Links', 'hotjava'		=> 'HotJava', 'amaya'			=> 'Amaya', 'IBrowse'		=> 'IBrowse', 'Maxthon'		=> 'Maxthon', 'Ubuntu'		=> 'Ubuntu Web Browser'); $platforms = array('windows nt 10.0'	=> 'Windows 10', 'windows nt 6.3'	=> 'Windows 8.1', 'windows nt 6.2'	=> 'Windows 8', 'windows nt 6.1'	=> 'Windows 7', 'windows nt 6.0'	=> 'Windows Vista', 'windows nt 5.2'	=> 'Windows 2003', 'windows nt 5.1'	=> 'Windows XP', 'windows nt 5.0'	=> 'Windows 2000', 'windows nt 4.0'	=> 'Windows NT 4.0', 'winnt4.0'			=> 'Windows NT 4.0', 'winnt 4.0'			=> 'Windows NT', 'winnt'				=> 'Windows NT', 'windows 98'		=> 'Windows 98', 'win98'				=> 'Windows 98', 'windows 95'		=> 'Windows 95', 'win95'				=> 'Windows 95', 'windows phone'			=> 'Windows Phone', 'windows'			=> 'Unknown Windows OS', 'android'			=> 'Android', 'blackberry'		=> 'BlackBerry', 'iphone'			=> 'iOS', 'ipad'				=> 'iOS', 'ipod'				=> 'iOS', 'os x'				=> 'Mac OS X', 'ppc mac'			=> 'Power PC Mac', 'freebsd'			=> 'FreeBSD', 'ppc'				=> 'Macintosh', 'linux'				=> 'Linux', 'debian'			=> 'Debian', 'sunos'				=> 'Sun Solaris', 'beos'				=> 'BeOS', 'apachebench'		=> 'ApacheBench', 'aix'				=> 'AIX', 'irix'				=> 'Irix', 'osf'				=> 'DEC OSF', 'hp-ux'				=> 'HP-UX', 'netbsd'			=> 'NetBSD', 'bsdi'				=> 'BSDi', 'openbsd'			=> 'OpenBSD', 'gnu'				=> 'GNU/Linux', 'unix'				=> 'Unknown Unix OS', 'symbian' 			=> 'Symbian OS'); $browser = null; $platform = null; if (isset($_SERVER['HTTP_USER_AGENT'])) {$agent = trim($_SERVER['HTTP_USER_AGENT']); foreach ($browsers as $key => $val) {if (preg_match('|'.$key.'.*?([0-9\.]+)|i', $agent, $match)) {$browser = $val; break; } } foreach ($platforms as $key => $val) {if (preg_match('|'.preg_quote($key).'|i', $agent)) {$platform = $val; break; } } } 
 $ret['debug'] = $platform; 
 $exist=$db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'");
@@ -244,7 +342,7 @@ $ret['exe'][]="topic|".getvar('topic');
  while ($bloking=$bloqueados->fetch_array(MYSQLI_ASSOC)) { $ret['exe'][] = "bloquear|".$bloking['bloking']; } $ret['svr']=$last_server; } } 
   
 function signup(){ global $db,$conn,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $exist = $db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'"); 
  if ($exist->num_rows>0){ $ret['exe'][] = "signup|1|El usuario ya existe..."; 
  return; }
@@ -287,12 +385,15 @@ $reg_m=$r2["reg_mail"];
  require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
  $site_name= getvar('site_name');
  $config = $db->query("SELECT * FROM config");
- $fetchconfig = $config->fetch_array(MYSQLI_ASSOC);
-$host = $fetchconfig['smtp_host'];
-$username = $fetchconfig['smtp_user'];
-$password = $fetchconfig['smtp_pass'];
-$port= $fetchconfig['smtp_port'];
-$secure = $fetchconfig['smtp_secure'];
+ // La tabla config puede estar vacía (base creada sin pasar por el
+// instalador). fetch_array() devuelve false y leer una clave sobre false es
+// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
+$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$host = $fetchconfig['smtp_host'] ?? '';
+$username = $fetchconfig['smtp_user'] ?? '';
+$password = $fetchconfig['smtp_pass'] ?? '';
+$port = $fetchconfig['smtp_port'] ?? 25;
+$secure = $fetchconfig['smtp_secure'] ?? '';
 // Selecciona plantilla
  $query1 = $db->query("SELECT code FROM mail_templates WHERE name='register'");
  while ($row = $query1->fetch_array(MYSQLI_ASSOC)) {
@@ -331,7 +432,7 @@ if($reg_m==1 ){
   
 function message()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = $_SESSION['user_data']['id']; 
  $de = $_SESSION['user_data']['user_nick'];
  $priv = $this->get('user_priv'); 
@@ -379,22 +480,28 @@ global $db,$ret;
 
 function rpass(){ 
 global $db,$POST,$ret; 
-extract($POST);
+if (is_array($POST)) extract($POST);
 require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
 $site_name= getvar('site_name');
 $config = $db->query("SELECT * FROM config");
-$fetchconfig = $config->fetch_array(MYSQLI_ASSOC);
-$host = $fetchconfig['smtp_host'];
-$username = $fetchconfig['smtp_user'];
-$password = $fetchconfig['smtp_pass'];
-$port= $fetchconfig['smtp_port'];
-$secure = $fetchconfig['smtp_secure'];
+// La tabla config puede estar vacía (base creada sin pasar por el
+// instalador). fetch_array() devuelve false y leer una clave sobre false es
+// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
+$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$host = $fetchconfig['smtp_host'] ?? '';
+$username = $fetchconfig['smtp_user'] ?? '';
+$password = $fetchconfig['smtp_pass'] ?? '';
+$port = $fetchconfig['smtp_port'] ?? 25;
+$secure = $fetchconfig['smtp_secure'] ?? '';
 $config_id = $db->query("SELECT * FROM users WHERE user_email='".$email_us."'");
+
+// Igual que en rcode: se comprueba la existencia ANTES de leer la fila.
+if (!$config_id || $config_id->num_rows == 0) { $ret['exe'][]="rpass_error|0";
+return; }
+
 $fetchconfig_id = $config_id->fetch_array(MYSQLI_ASSOC);
 $id_us = $fetchconfig_id['id'];
-$estatus = $fetchconfig_id['estatus'];
- if ($config_id->num_rows==0){ $ret['exe'][]="rpass_error|0"; 
-return; } 
+$estatus = $fetchconfig_id['estatus']; 
 if ($estatus==0){ $ret['exe'][]="rpass_error|1"; 
 return; } 
 $query2_code = $db->query("UPDATE users SET code='1' WHERE user_email='".$email_us."'");
@@ -413,8 +520,8 @@ if (!empty($_SERVER['HTTPS'])) {
     $site_url = 'http://' . $site_url;
 }
 $link =$site_url.$id_us;
-$body = $body->html;
-$body= $code;
+// $body era un string y $body->html no existe: lo que se enviaba era null.
+$body = $code;
 $body = str_replace('{var_site_name}', $site_name, $body);
 $body = str_replace('{var_confirm_link}', $link, $body);
 Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name);
@@ -423,23 +530,31 @@ Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name)
   
 function rcode(){ 
 global $db,$POST,$ret; 
-extract($POST);
+if (is_array($POST)) extract($POST);
 require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
 $site_name= getvar('site_name');
 $config = $db->query("SELECT * FROM config");
-$fetchconfig = $config->fetch_array(MYSQLI_ASSOC);
-$host = $fetchconfig['smtp_host'];
-$username = $fetchconfig['smtp_user'];
-$password = $fetchconfig['smtp_pass'];
-$port= $fetchconfig['smtp_port'];
-$secure = $fetchconfig['smtp_secure'];
+// La tabla config puede estar vacía (base creada sin pasar por el
+// instalador). fetch_array() devuelve false y leer una clave sobre false es
+// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
+$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$host = $fetchconfig['smtp_host'] ?? '';
+$username = $fetchconfig['smtp_user'] ?? '';
+$password = $fetchconfig['smtp_pass'] ?? '';
+$port = $fetchconfig['smtp_port'] ?? 25;
+$secure = $fetchconfig['smtp_secure'] ?? '';
 $config_id = $db->query("SELECT * FROM users WHERE user_email='".$email_us."'");
+
+// Se leía la fila ANTES de comprobar si existía: con un correo no
+// registrado, fetch_array() devolvía false, $id_us/$estatus/$oldcode eran
+// null y PHP 8 llenaba la respuesta de warnings. Ahora se comprueba primero.
+if (!$config_id || $config_id->num_rows == 0) { $ret['exe'][]="rcode_error|0";
+return; }
+
 $fetchconfig_id = $config_id->fetch_array(MYSQLI_ASSOC);
 $id_us = $fetchconfig_id['id'];
 $estatus = $fetchconfig_id['estatus'];
-$oldcode = $fetchconfig_id['code'];
- if ($config_id->num_rows==0){ $ret['exe'][]="rcode_error|0"; 
-return; } 
+$oldcode = $fetchconfig_id['code']; 
 if ($estatus==1){ $ret['exe'][]="rcode_error|1"; 
 return; } 
 // Selecciona plantilla
@@ -468,7 +583,7 @@ if (!empty($_SERVER['HTTPS'])) {
   
 function send_sms(){ 
 global $db,$ret,$POST; 
-extract($POST); 
+if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $usuarios = array(); 
  $sql= $db->query("SELECT * FROM friends WHERE de = '$myself' AND estado='1'"); 
@@ -482,7 +597,7 @@ $ret['act']['usuarios']['datos'] = $usuarios;
 
 function enviar_mensaje()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
 $thumb=$_SESSION['user_data']['user_thumb'];
 $query2 = $db->query("SELECT * FROM users WHERE user_nick='$myself'");
@@ -516,7 +631,7 @@ $myself=$_SESSION['user_data']['user_nick'];
  
  function del_sms()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $sql_s="SELECT para FROM messages WHERE id='$id' AND para='all'"; 
  $query_s=$db->query($sql_s); 
@@ -547,7 +662,7 @@ $myself=$_SESSION['user_data']['user_nick'];
 
 function ver_sol_amigos()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $s_amigos = array(); 
  $sql= $db->query("SELECT * FROM friends WHERE para = '$myself' AND estado = '0' order by id desc"); 
@@ -561,7 +676,7 @@ $ret['act']['sol_amigos']['friends'] = $s_amigos;
 
 function mis_amigos()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $amigo = array(); 
  $sql= $db->query("SELECT * FROM friends WHERE de = '$myself' AND estado='1' ORDER BY para DESC"); 
@@ -586,7 +701,7 @@ while ($row=$sql->fetch_array(MYSQLI_ASSOC)) {
 
 function amigos()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $amigo = array(); 
  $sql= $db->query("SELECT * FROM friends WHERE de = '$user' AND estado='1' ORDER BY para DESC"); 
 while ($row=$sql->fetch_array(MYSQLI_ASSOC)) { 
@@ -599,7 +714,7 @@ $ret['act']['amigo']['data'] = $amigo;
 
 function add_amigo()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
 $thumb=$_SESSION['user_data']['user_thumb'];
 $fecha=date("d-m-Y"); 
@@ -643,7 +758,7 @@ $ret['exe'][] = "alertas|add_amigo_ok";
 
 function del_amigo()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $sql_del=$db->query("DELETE FROM friends WHERE id_f='$id_f'"); 
  
@@ -660,7 +775,7 @@ $myself=$_SESSION['user_data']['user_nick'];
 
 function acept_a()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
 $thumb=$_SESSION['user_data']['user_thumb'];
 $fecha=date("d-m-Y"); 
@@ -703,7 +818,7 @@ $ret['exe'][] = "alertas|acept_a_ok|0|$d";
 
 function decline_a()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
 $thumb=$_SESSION['user_data']['user_thumb'];
 if($c_r==1){
@@ -741,7 +856,7 @@ $ret['exe'][] = "lista_sol_amigos|$t";
 
 function chk_sol_a()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $chk_s = array(); 
  $sql= $db->query("SELECT para FROM friends WHERE de = '$myself' AND estado = '0'"); 
@@ -753,7 +868,7 @@ while ($row=$sql->fetch_array(MYSQLI_ASSOC)) {
 
 function mi_staff()
  { global $db,$ret,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['user_nick'];
  $sql= $db->query("SELECT * FROM staff WHERE staff_nick = '$myself' OR op_nick='$myself'"); 
  $row=$sql->fetch_array(MYSQLI_ASSOC);
@@ -779,7 +894,7 @@ while ($row0=$sql0->fetch_array(MYSQLI_ASSOC)) {
 
 function send_email()
  { global $db,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself=$_SESSION['user_data']['id']; 
  $query2 = $db->query("SELECT * FROM users WHERE id='$myself'");
  while ($row=$query2->fetch_array(MYSQLI_ASSOC))
@@ -792,14 +907,14 @@ function send_email()
  
  function write()
  { global $db,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself=$_SESSION['user_data']['id']; 
  if ($myself==0) return;
  insert('cmds',array('type'=>'exe','mfrom'=>$myself,'mdest'=>$dest,'cmd'=>"write|$myself|$wri"));} 
  
  function bye()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = (isset($_SESSION['user_data']))?$_SESSION['user_data']['id']:0; 
  if ($myself==0) return; 
  insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>"bye|$myself|$motivo")); 
@@ -810,12 +925,14 @@ function send_email()
  
 function changedata(){ 
 global $db,$POST,$ret; 
-extract($POST); 
+if (is_array($POST)) extract($POST); 
 $myself=$_SESSION['user_data']['id'];
 $usname=$_SESSION['user_data']['user_nick'];
 $getus = $db->query("SELECT * FROM users WHERE id='$myself'");
-$fetchus = $getus->fetch_array(MYSQLI_ASSOC);
-$oldmail = $fetchus['user_email'];
+// Si la fila no existe (sesión huérfana: usuario borrado por un admin
+// mientras tenía la pestaña abierta), fetch_array() devuelve false.
+$fetchus = ($getus ? $getus->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$oldmail = $fetchus['user_email'] ?? '';
 if ($email==$oldmail || $email=='') {
 $qry=$db->query("UPDATE users SET user_status='".$status."',user_sexo='".$sexo."',user_age='".$edad."',firma='".$firma."' WHERE id=".$myself); 
 }else{ 
@@ -826,16 +943,21 @@ $qry=$db->query("UPDATE users SET user_status='".$status."',new_email='".$email.
 require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
 $site_name= getvar('site_name');
 $config = $db->query("SELECT * FROM config");
-$fetchconfig = $config->fetch_array(MYSQLI_ASSOC);
-$host = $fetchconfig['smtp_host'];
-$username = $fetchconfig['smtp_user'];
-$password = $fetchconfig['smtp_pass'];
-$port= $fetchconfig['smtp_port'];
-$secure = $fetchconfig['smtp_secure'];
+// La tabla config puede estar vacía (base creada sin pasar por el
+// instalador). fetch_array() devuelve false y leer una clave sobre false es
+// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
+$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$host = $fetchconfig['smtp_host'] ?? '';
+$username = $fetchconfig['smtp_user'] ?? '';
+$password = $fetchconfig['smtp_pass'] ?? '';
+$port = $fetchconfig['smtp_port'] ?? 25;
+$secure = $fetchconfig['smtp_secure'] ?? '';
 // Selecciona plantilla
 $query1 = $db->query("SELECT * FROM mail_templates WHERE name='chk_email'");
-$fetchcode= $query1->fetch_array(MYSQLI_ASSOC);
-$code = $fetchcode['code'];
+// Sin la plantilla, $fetchcode era false y $code null: el correo salía
+// vacío y PHP 8 emitía warnings.
+$fetchcode = ($query1 ? $query1->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+$code = $fetchcode['code'] ?? '';
 $to= $email;
 $subject="Verificacion de cambio de Email";
 $site_url = $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'];
@@ -847,8 +969,8 @@ if (!empty($_SERVER['HTTPS'])) {
     $site_url = 'http://' . $site_url;
 }
 $link = $site_url.$myself;
-$body = $body->html;
-$body= $code;
+// $body era un string y $body->html no existe: lo que se enviaba era null.
+$body = $code;
 $body = str_replace('{var_site_name}', $site_name, $body);
 $body = str_replace('{var_user}', $usname, $body);
 $body = str_replace('{var_chk_link}', $link, $body);
@@ -861,7 +983,7 @@ $ret['exe'][]="alertas|chk_email";
  else{ $ret['exe'][] = "changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".$firma; } }
  
  function find()
- { global $db,$POST,$ret; extract($POST); 
+ { global $db,$POST,$ret; if (is_array($POST)) extract($POST); 
  if ($nick=='' || strlen($nick)<3) return; $ret['exe'][]='search_open'; 
  $qry=$db->query("SELECT * FROM users WHERE user_nick LIKE '%".$nick."%'"); 
  while ($us=$qry->fetch_array(MYSQLI_ASSOC)){ $ret['exe'][]="add_result|".getdata($us,array('id','user_nick','user_sexo','user_age','user_thumb','user_group','user_start','user_status','user_ip','user_mess','user_priv','mudo','user_cou','user_friends')); 
@@ -872,7 +994,7 @@ $ret['exe'][]="alertas|chk_email";
  
  function kill()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $yo=$_SESSION['user_data']['user_nick']; 
  $myself=$_SESSION['user_data']['id']; 
  $priv=$this->get('user_priv'); 
@@ -913,7 +1035,7 @@ $ret['exe'][]="alertas|chk_email";
  
  function save()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
 $op=$_SESSION['user_data']['user_nick']; 
 $op_thumb=$_SESSION['user_data']['user_thumb']; 
 $op_group=$_SESSION['user_data']['user_group']; 
@@ -995,7 +1117,7 @@ insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>"change|$us|$stt|
  
  function del_foto()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $user1=$_SESSION['user_data']['user_nick'];
  $me=$_SESSION['user_data']['id']; 
  $foto_default='default.png';
@@ -1006,17 +1128,20 @@ $qry4=$db->query("UPDATE friends SET thumb_para='$foto_default' WHERE para= '$us
 $qry5=$db->query("UPDATE staff SET op_thumb='$foto_default' WHERE op_id= '$me'");
 $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '$me'");
  if ($_SESSION['user_data']['user_thumb']!='default.png'){
-@unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
-@unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
-@unlink("XC_ROOT . '/storage/public/avatars/44/".$_SESSION['user_data']['user_thumb']);
+ // Las rutas estaban dentro de la cadena: unlink() recibía un literal
+ // inexistente y el avatar seguía en disco. Ahora se borra en cada tamaño.
+ foreach (array('44','200','450') as $tamano) {
+  @unlink(XC_ROOT . '/storage/public/avatars/' . $tamano . '/' . $_SESSION['user_data']['user_thumb']);
+ }
 } 
  $_SESSION['user_data']['user_thumb'] = $foto_default;
- $ret['exe'][]="write_msg|$me|$to|del_thumb_us|$foto_default|system";
+ // $to no existe en este payload: el mensaje va a la sala general.
+ $ret['exe'][]="write_msg|$me|0|del_thumb_us|$foto_default|system";
  }
  
   function adm_del_foto()
  { global $db,$POST,$ret; 
- extract($POST);
+ if (is_array($POST)) extract($POST);
  $myself=$_SESSION['user_data']['user_nick'];
  $uprv= $this->get('user_priv',$id);
  $me=$_SESSION['user_data']['id'];
@@ -1043,7 +1168,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  
  function mute()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself=$_SESSION['user_data']['id']; 
  $mypriv=$this->get('user_priv'); 
  $uspriv = $this->get('user_priv',$user);
@@ -1060,16 +1185,20 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  
  function chgpassw()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = $_SESSION['user_data']['id']; $actual = $_SESSION['user_data']['user_passw']; 
- if (trim($changePass1)=='' || trim($changePass2)=='' || trim($changePass3)=='') { $ret['exe'][] = "myalert|Complete todos los campos";
+ // El formulario (#chgpassw en home.php) sólo manda changePass1 y
+ // changePass2: comprobar un tercero inexistente hacía que la función
+ // saliera siempre sin cambiar nada.
+ if (!isset($changePass1, $changePass2) || trim($changePass1)=='' || trim($changePass2)=='') { $ret['exe'][] = "myalert|Complete todos los campos";
  return; } 
- if (strlen($changePass1)<6 || strlen($changePass2)<6 || strlen($changePass3)<6) { $ret['exe'][] = "myalert|Las contrase&ntilde;as deben contener minimo 6 caracteres"; 
+ if (strlen($changePass1)<6 || strlen($changePass2)<6) { $ret['exe'][] = "myalert|Las contrase&ntilde;as deben contener minimo 6 caracteres"; 
  return; } 
  if (!xc_verify($changePass1, (string)$actual)) { $ret['exe'][] = "myalert|La contrase&ntilde;a actual no coincide"; 
  return; } 
- if ($changePass2!=$changePass3) { $ret['exe'][] = "myalert|Las contrase&ntilde;as no coinciden"; 
- return; } 
+ // El formulario no tiene campo de confirmación (sólo changePass1 y
+ // changePass2), así que aquí no hay nada que comparar. Antes se comparaba
+ // con $changePass3, que no existe: warning en PHP 8 y la función seguía.
  $nuevoHash = xc_hash($changePass2);
  $stmtPass = $db->prepare("UPDATE users SET user_passw=? WHERE id=?");
  $okPass = false;
@@ -1096,19 +1225,19 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  
  function nopv()
  { global $db,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = $_SESSION['user_data']['id']; 
  insert('cmds',array('type'=>'exe','mfrom'=>$myself,'mdest'=>$to,'cmd'=>"nopv_acept|$to|$myself")); } 
  
  function matate()
  { global $db,$POST; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = $_SESSION['user_data']['id']; 
  insert('cmds',array('type'=>'exe','mfrom'=>$myself,'mdest'=>$to,'cmd'=>"matate|$to|$myself")); } 
 
  function bloquear()
  { global $db,$POST,$ret; 
- extract($POST); $myself = $_SESSION['user_data']['id']; 
+ if (is_array($POST)) extract($POST); $myself = $_SESSION['user_data']['id']; 
  if (!is_numeric($us)) return; 
  $sql="SELECT * FROM blokings WHERE user=$myself AND bloking=$us"; 
  $exist=$db->query($sql); 
@@ -1118,7 +1247,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
 
  function desbloquear()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $myself = $_SESSION['user_data']['id']; 
  if (!is_numeric($us)) return; 
  $sql="SELECT * FROM blokings WHERE user=$myself AND bloking=$us"; $exist=$db->query($sql);
@@ -1136,7 +1265,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  
  function uban()
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $mypriv=$this->get('user_priv'); 
  if (($mypriv&8)!=8) { $ret['exe'][] = "write_msg|0|0|sys|*** Privilegios insuficientes...|system"; 
  return; } 
@@ -1146,7 +1275,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  
  function topic()
  { global $db,$POST,$ret; 
- extract($POST); $mypriv=$this->get('user_priv'); 
+ if (is_array($POST)) extract($POST); $mypriv=$this->get('user_priv'); 
  if (($mypriv&255)!=255) { $ret['exe'][] = "write_msg|0|0|sys|*** Privilegios insuficientes...|system"; 
  return; } 
  putvar('topic',$text); 
@@ -1156,7 +1285,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  //-------------------------------------------------------------------
  function share() 
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $me = $_SESSION['user_data']['id']; 
  $path=xc_path('public/files') . '/'.$me."/".$file.".tmp"; 
  if (file_exists($path)) { insert('cmds',array('type'=>'exe','mfrom'=>$me,'mdest'=>$to,'cmd'=>"write_msg|$me|$to|share|$file|system")); 
@@ -1166,7 +1295,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  // Voice -------------------------------------------------------------------
  function share_voice() 
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $me = $_SESSION['user_data']['id']; 
  $path=xc_path('public/voice') . '/'.$file; 
  if (file_exists($path)) { insert('cmds',array('type'=>'exe','mfrom'=>$me,'mdest'=>$to,'cmd'=>"write_msg|$me|$to|share_voice|$file|system")); 
@@ -1175,7 +1304,7 @@ $ret['exe'][]="write_msg|$me|$to|share_voice|$file|system"; } }
 //--------------------------------------------------------------------------------------
 function send_youtube() 
  { global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $me = $_SESSION['user_data']['id']; 
  
 insert('cmds',array('type'=>'exe','mfrom'=>$me,'mdest'=>$to,'cmd'=>"send_youtube|$me|$to|youtube|$url|$imagen")); 
@@ -1184,7 +1313,7 @@ insert('cmds',array('type'=>'exe','mfrom'=>$me,'mdest'=>$to,'cmd'=>"send_youtube
  
 function trasnf_msg(){
 	 global $POST,$ret,$db; 
-	 extract($POST); 
+	 if (is_array($POST)) extract($POST); 
 	 $me = $_SESSION['user_data']['id']; 
 	 $mynick = $_SESSION['user_data']['user_nick']; 
 	 $mymess = $this->get('user_mess'); 
@@ -1194,7 +1323,7 @@ function trasnf_msg(){
  
  function deletefil() { 
  global $db,$POST,$ret; 
- extract($POST); 
+ if (is_array($POST)) extract($POST); 
  $me = $_SESSION['user_data']['id']; 
  $path=xc_path('public/files') . '/'.$me."/".$file.".tmp"; 
  $qry=$db->query("DELETE FROM files WHERE file='$file'");

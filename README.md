@@ -125,6 +125,7 @@ php tests/passwords_paths_test.php # hashing y path traversal
 php tests/js_syntax_test.php       # sintaxis JS, rutas y recursos (usa node --check)
 php tests/htaccess_test.php        # portabilidad de Apache (sin rutas absolutas)
 php tests/schema_test.php          # invariantes del esquema y deriva código/SQL
+php tests/gateway_test.php         # ejecuta el gateway con mysqli simulado (38 casos)
 ```
 
 ---

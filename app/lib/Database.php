@@ -30,7 +30,12 @@ if (class_exists('Database', false)) {
  */
 final class Database
 {
-    private static ?mysqli $link = null;
+    /**
+     * Sin tipo mysqli a propósito: en los tests se sustituye por un doble
+     * (ver tests/support/fake_mysqli.php). Los métodos públicos siguen
+     * devolviendo / esperando mysqli.
+     */
+    private static mixed $link = null;
     private static ?DatabasePdoShim $pdo = null;
 
     /**
@@ -41,8 +46,13 @@ final class Database
         ?string $user = null,
         ?string $pass = null,
         ?string $name = null
-    ): mysqli {
+    ): mixed {
         if (self::$link instanceof mysqli) {
+            return self::$link;
+        }
+
+        // Conexión inyectada por las pruebas (no es mysqli)
+        if (self::$link !== null) {
             return self::$link;
         }
 
@@ -106,6 +116,18 @@ final class Database
     }
 
     /**
+     * Inyecta una conexión ya creada. Sólo para pruebas: permite ejecutar
+     * el gateway sin MySQL real. No usar en producción.
+     *
+     * @internal
+     */
+    public static function useConnection(mixed $link): void
+    {
+        self::$link = $link;
+        self::$pdo = null;
+    }
+
+    /**
      * ¿Se puede conectar? Útil para el instalador y para check.php.
      */
     public static function available(): bool
@@ -157,7 +179,7 @@ final class Database
  */
 final class DatabasePdoShim
 {
-    public function __construct(private mysqli $link)
+    public function __construct(private mixed $link)
     {
     }
 
@@ -223,8 +245,8 @@ final class DatabasePdoStatementShim
     private int $affected = 0;
 
     public function __construct(
-        private mysqli_stmt|false $stmt,
-        private mysqli $link
+        private mixed $stmt,
+        private mixed $link
     ) {
     }
 

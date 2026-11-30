@@ -17,15 +17,29 @@ require_once XC_ROOT . '/app/lib/Password.php';
 require_once XC_ROOT . '/app/lib/Database.php';
 
 // --- Algoritmo de hash de contraseñas (Argon2id si el host lo soporta) ----
+//
+// CUIDADO: la versión anterior comparaba contra constant('PASSWORD_ARGON2ID')
+// sin comprobar antes si existe. En un PHP sin soporte de Argon2 (el caso de
+// la mayoría de builds de Windows, incluido XAMPP) esa constante no está
+// definida y constant() lanza Error -> 500 en TODAS las peticiones, porque
+// este archivo se incluye siempre. La comprobación tiene que ser con
+// defined() en los dos sitios, no en uno.
 if (!defined('XC_PASSWORD_ALGO')) {
-    $xc_algo = defined('PASSWORD_ARGON2ID') ? constant('PASSWORD_ARGON2ID') : PASSWORD_BCRYPT;
+    $xc_argon2 = defined('PASSWORD_ARGON2ID');
 
-    define('XC_PASSWORD_ALGO', $xc_algo);
-    define('XC_PASSWORD_OPTIONS', $xc_algo === constant('PASSWORD_ARGON2ID')
-        ? ['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 2]
-        : ['cost' => 12]);
+    if ($xc_argon2) {
+        define('XC_PASSWORD_ALGO', PASSWORD_ARGON2ID);
+        define('XC_PASSWORD_OPTIONS', [
+            'memory_cost' => 65536,
+            'time_cost' => 4,
+            'threads' => 2,
+        ]);
+    } else {
+        define('XC_PASSWORD_ALGO', PASSWORD_BCRYPT);
+        define('XC_PASSWORD_OPTIONS', ['cost' => 12]);
+    }
 
-    unset($xc_algo);
+    unset($xc_argon2);
 }
 
 // --- Sesión ---------------------------------------------------------------
