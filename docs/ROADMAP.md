@@ -7,7 +7,7 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 |---|---|---|
 | **0** | Seguridad y compatibilidad PHP 8 | ✅ **completada** — ver [`FASE-0-SEGURIDAD.md`](FASE-0-SEGURIDAD.md) |
 | **1** | **Reorganización de estructura (sin Composer, 6 carpetas)** | ✅ **completada** — ver [`ESTRUCTURA.md`](ESTRUCTURA.md) |
-| 2 | Base de datos: utf8mb4, InnoDB, índices, migraciones | ⏳ |
+| **2** | Base de datos: utf8mb4, InnoDB, índices, conexión única | ✅ **completada** |
 | 3 | Refactor por módulos + SQL preparado + CSRF | ⏳ |
 | 4 | Long-polling optimizado | ⏳ |
 | 5 | Rediseño de UI | ⏳ |
@@ -20,19 +20,39 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 
 ---
 
-## Fase 2 — Base de datos (utf8mb4, InnoDB, índices)
+## Fase 2 — Base de datos (utf8mb4, InnoDB, índices) ✅
 
 **Objetivo:** cerrar los problemas estructurales de datos antes de tocar la lógica.
 
-- [ ] `utf8mb4` en todas las tablas (hoy 1 en `latin1`, 13 en `utf8` de 3 bytes → los emojis se corrompen)
-- [ ] MyISAM → **InnoDB** (15 tablas): transacciones, integridad y bloqueo por fila
-- [ ] Índices reales: `cmds.id`, `cmds.mtime`, `users.user_online`, `users.user_last`, `mess.fecha`
-- [ ] Unificar las dos conexiones (`mysqli` + `PDO`) en una sola capa
-- [ ] `declare(strict_types=1)` en los archivos nuevos
-- [ ] Sustituir `addslashes` por escape correcto
-- [ ] Columnas con nombres y tipos coherentes (`user_age varchar(2)`, `user_mess int(50)`…)
+- [x] `utf8mb4` en las 17 tablas (había 13 en `utf8` de 3 bytes y `mess` en `latin1`:
+      los emojis y todo lo que queda fuera del BMP se guardaba mal)
+- [x] MyISAM → **InnoDB** en las 15 tablas que lo usaban: transacciones y bloqueo por fila
+- [x] Índices reales: `cmds(mfrom,mdest)`, `cmds(mtime)`, `users(user_online,user_status)`,
+      `users(user_last)`, `friends(de,estado)`, `friends(para,estado)`,
+      `messages(para,visto)`, `system.item` como PK, `visitas.fecha` UNIQUE
+- [x] Unificar las dos conexiones (`mysqli` + `PDO`) en `app/lib/Database.php`
+- [x] Tipos coherentes: fuera `int(255)`, flags en `tinyint(1)`, ids `unsigned`,
+      `cmds.id` en `bigint`, IPs en `varchar(45)` para admitir IPv6
+- [x] `VARCHAR` con tamaño real: con utf8mb4 un `varchar(255)` ocupa 1020 bytes
+      y no cabe en una clave; `user_email` a 190, nicks a 20, fechas a 19
+- [x] Bug corregido: la tabla `visitas` no se escribía nunca, así que las
+      estadísticas del panel salían siempre vacías
+- [x] Bug corregido: el admin por defecto se sembraba con `user_group = 17`,
+      que no existe (el máximo es 16, Webmaster)
 
-**Riesgo:** migración de datos. Se hará con script + copia de seguridad previa y verificación de conteos.
+**Invariantes respetados:** no se renombra ninguna tabla ni columna; los rangos
+(`user_group` 1-16), el bitmask (`user_priv`) y las estrellas (`user_start`) quedan
+idénticos. Sin claves foráneas a propósito: el chat borra usuarios y mensajes de forma
+independiente y una FK convertiría un borrado normal en un error 1451.
+
+**Verificación:** `tests/schema_test.php` (38 comprobaciones) fija las reglas y detecta
+deriva entre el SQL y el código del gateway. `install/check.php` comprueba además el motor,
+el charset y, si hay credenciales, la conexión real.
+
+**No incluido (pasa a la Fase 3):** `declare(strict_types=1)` en todo, sustituir
+`addslashes` por escape correcto y reescribir las 148 consultas del gateway como
+preparadas. Aquí sólo se ha unificado la capa de conexión; el código heredado sigue
+funcionando igual a propósito, para no mezclar dos cambios grandes en un paso.
 
 ---
 
@@ -40,7 +60,10 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 
 **Objetivo:** desmontar el monolito sin cambiar el contrato del cliente.
 
-`xc_clases/server.php` → 1.448 líneas, 60 métodos, 148 consultas sin preparar.
+`app/controllers/ChatGateway.php` → 1.500 líneas, 60 funciones, 148 consultas sin preparar.
+
+> La Fase 1 ya movió este archivo a `app/controllers/` y la Fase 2 unificó la conexión.
+> Queda el troceado por módulos y las consultas preparadas.
 
 ```
 xc_app/
@@ -75,7 +98,7 @@ devuelven "no hay nada".
 - [ ] Intervalo adaptativo: 5 s con actividad → 15-30 s en reposo
 - [ ] El servidor mantiene la petición abierta hasta ~25 s si no hay novedades (long-poll real)
 - [ ] Consulta única por ciclo en vez de varias
-- [ ] Índice en `cmds(id)` para que el barrido sea O(log n)
+- [x] Índice en `cmds(id)` para que el barrido sea O(log n) — hecho en la Fase 2
 - [ ] Pausa automática al cambiar de pestaña (`visibilitychange`)
 - [ ] Reconexión con backoff exponencial y aviso de "sin conexión"
 - [ ] Limpieza de `cmds` por evento, no por contador de sesión

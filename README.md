@@ -124,6 +124,7 @@ php tests/dispatch_test.php        # lista blanca de acciones del gateway
 php tests/passwords_paths_test.php # hashing y path traversal
 php tests/js_syntax_test.php       # sintaxis JS, rutas y recursos (usa node --check)
 php tests/htaccess_test.php        # portabilidad de Apache (sin rutas absolutas)
+php tests/schema_test.php          # invariantes del esquema y deriva código/SQL
 ```
 
 ---
@@ -166,7 +167,7 @@ portabilidad en subcarpeta. `php tests/htaccess_test.php` lo verifica.
 |---|---|---|
 | 0 | Seguridad y compatibilidad PHP 8 | ✅ |
 | 1 | Estructura, rutas amigables, almacenamiento unificado | ✅ |
-| 2 | Base de datos: utf8mb4, InnoDB, índices | ⏳ |
+| 2 | Base de datos: utf8mb4, InnoDB, índices, conexión única | ✅ |
 | 3 | Refactor por módulos + SQL preparado + CSRF | ⏳ |
 | 4 | Long-polling optimizado | ⏳ |
 | 5 | Rediseño de UI | ⏳ |
