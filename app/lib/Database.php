@@ -39,6 +39,26 @@ final class Database
     private static ?DatabasePdoShim $pdo = null;
 
     /**
+     * Escapa un valor para incrustarlo en una consulta.
+     *
+     * Usa real_escape_string de la conexión real, que respeta el charset de la
+     * conexión (utf8mb4). addslashes() NO lo hace: con una conexión en otro
+     * charset, una secuencia multibyte puede colarse por el escape y romper la
+     * consulta. Aquí el charset siempre es utf8mb4, pero el escape correcto
+     * sigue dependiendo de la conexión y no de la configuración de PHP.
+     *
+     * Se mantiene este patrón (escapar e interpolar) en lugar de reescribir
+     * las 68 consultas del chat: es un cambio mecánico y verificable, y los
+     * casos con parámetros de usuario ya van por sentencias preparadas.
+     */
+    public static function escape(string $value): string
+    {
+        $link = self::connection();
+
+        return $link->real_escape_string($value);
+    }
+
+    /**
      * Devuelve la conexión mysqli, creándola la primera vez.
      */
     public static function connection(

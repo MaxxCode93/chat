@@ -114,8 +114,16 @@ final class FakeMysqliStmt
         FakeMysqli::$log[] = 'PREPARE: ' . $sql;
     }
 
+    /** Filas que devolverá get_result(), configurables por caso. */
+    public static array $filas = [];
+
+    /** Argumentos recibidos en el último bind_param(), por si hay que mirarlos. */
+    public static array $vinculados = [];
+
     public function bind_param($types, &...$vars)
     {
+        self::$vinculados = $vars;
+
         return true;
     }
 
@@ -126,7 +134,7 @@ final class FakeMysqliStmt
 
     public function get_result()
     {
-        return new FakeMysqliResult([]);
+        return new FakeMysqliResult(self::$filas);
     }
 
     public function close()

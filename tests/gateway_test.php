@@ -233,6 +233,28 @@ echo "\nCon sesión iniciada\n";
 // no por la respuesta: bloquear() no devuelve nada cuando el CSRF la corta,
 // así que mirar el JSON no distingue "no hizo nada" de "no la dejaron".
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// SQL preparado: los datos del formulario no deben acabar dentro del texto
+// de la consulta. Se comprueba la consulta que se prepara, no la respuesta.
+// ---------------------------------------------------------------------------
+echo "\nSQL preparado\n";
+
+$loginReal = xc_caso_completo($php, $hijosDisponibles, $root, 'login', [
+    'user_nick' => "admin' OR '1'='1",
+    'user_passw' => 'x',
+]);
+$sqlLogin = implode(' | ', $loginReal['sql'] ?? []);
+
+check(
+    str_contains($sqlLogin, 'user_nick=?'),
+    'login prepara la consulta con marcador, no con el nick dentro',
+    $sqlLogin === '' ? 'no se registró ninguna consulta' : substr($sqlLogin, 0, 120)
+);
+check(
+    !str_contains($sqlLogin, "admin' OR"),
+    'el nick del formulario no aparece en el texto de la consulta'
+);
+
 echo "\nCSRF\n";
 
 $csrfOk = xc_caso_completo($php, $hijosDisponibles, $root, 'bloquear', ['us' => 2, '__sesion' => 1]);

@@ -150,6 +150,13 @@ $conSesion = !empty($extra['__sesion']);
 $sinCsrf = !empty($extra['__sin_csrf']);
 unset($extra['__sesion'], $extra['__sin_csrf']);
 
+// __filas simula las filas que devuelve una sentencia preparada. Sin esto
+// sólo se podía probar el camino "el usuario no existe", que es el fácil.
+if (isset($extra['__filas'])) {
+    FakeMysqliStmt::$filas = (array) $extra['__filas'];
+    unset($extra['__filas']);
+}
+
 if ($conSesion) {
     $_SESSION['user_data'] = [
         'id' => 1,

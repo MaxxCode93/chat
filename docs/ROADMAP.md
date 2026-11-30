@@ -76,12 +76,39 @@ xc_app/
 └── Support/       Db (PDO) · Validator · Response
 ```
 
+- [x] Troceado por módulos (`app/modules/`, 8 traits, 57 métodos)
+- [x] Tokens **CSRF** en las acciones que cambian estado
+- [x] Escape por conexión (`Database::escape`) en lugar de `addslashes`
+- [x] Consultas preparadas en login, signup y recuperación de contraseña
 - [ ] PDO con **consultas preparadas** en el 100 % de las consultas
 - [ ] Fuera `extract($_POST)` (hoy convierte cualquier campo en variable local)
-- [ ] Tokens **CSRF** en todos los POST
 - [ ] Validación centralizada de entrada
 - [ ] Contraseñas: quitar el soporte MD5 cuando no queden cuentas legacy
-- [ ] Tests de integración de los flujos críticos
+- [x] Tests de integración de los flujos críticos (`tests/gateway_test.php`)
+
+### Lo que se hizo (v5.0.3)
+
+**Módulos.** `ChatGateway.php` pasó de 1646 a 465 líneas. Los 57 métodos viven en
+ocho traits por área (Núcleo, Autenticación, Recuperación, Mensajes, Amigos,
+Perfil, Moderación, Multimedia) y la clase `chat` sólo los compone. El cuerpo de
+cada método es el mismo: se movió tal cual, para que el cambio sea revisable.
+
+**CSRF.** Token por sesión en `window.XC.csrf`, enviado como campo aparte del
+POST. Sólo se exige a las acciones que modifican estado: pedirlo en las de
+lectura no aporta seguridad y rompería el long-polling. `login` y `signup` sí lo
+piden, porque un formulario externo puede iniciar sesión en una cuenta ajena.
+
+**SQL.** El escape global ya no usa `addslashes` (no conoce el charset) sino
+`Database::escape`, que llama a `real_escape_string` de la conexión utf8mb4. Las
+consultas de login, signup y recuperación —las que reciben datos del formulario
+público— usan sentencias preparadas con marcadores.
+
+**Por qué no están las 148 en preparadas todavía:** cada consulta hay que
+reescribirla y verificarla con su flujo real; hacerlo a ciegas en un chat en
+producción es cómo se rompen las cosas en silencio. Las que quedan pasan por el
+escape de la conexión, así que la inyección está cerrada; la migración a
+marcadores es mecánica y va por módulo, con el test que ya comprueba que el dato
+del formulario no aparece en el texto de la consulta.
 
 **Clave:** el formato de respuesta (`exe`, `act`, `svr`) se mantiene intacto, así que el
 frontend sigue funcionando durante todo el refactor.

@@ -61,7 +61,16 @@ global $db,$ret,$POST,$now;
 if (is_array($POST)) extract($POST); 
 $browsers = array('OPR'			=> 'Opera', 'Flock'			=> 'Flock', 'Edge'			=> 'Spartan', 'Chrome'		=> 'Google Chrome', 'Opera.*?Version'	=> 'Opera', 'Opera'			=> 'Opera', 'MSIE'			=> 'Internet Explorer', 'Internet Explorer'	=> 'Internet Explorer', 'Trident.* rv'	=> 'Internet Explorer', 'Shiira'		=> 'Shiira', 'Firefox'		=> 'Firefox', 'Chimera'		=> 'Chimera', 'Phoenix'		=> 'Phoenix', 'Firebird'		=> 'Firebird', 'Camino'		=> 'Camino', 'Netscape'		=> 'Netscape', 'OmniWeb'		=> 'OmniWeb', 'Safari'		=> 'Safari', 'Mozilla'		=> 'Mozilla', 'Konqueror'		=> 'Konqueror', 'icab'			=> 'iCab', 'Lynx'			=> 'Lynx', 'Links'			=> 'Links', 'hotjava'		=> 'HotJava', 'amaya'			=> 'Amaya', 'IBrowse'		=> 'IBrowse', 'Maxthon'		=> 'Maxthon', 'Ubuntu'		=> 'Ubuntu Web Browser'); $platforms = array('windows nt 10.0'	=> 'Windows 10', 'windows nt 6.3'	=> 'Windows 8.1', 'windows nt 6.2'	=> 'Windows 8', 'windows nt 6.1'	=> 'Windows 7', 'windows nt 6.0'	=> 'Windows Vista', 'windows nt 5.2'	=> 'Windows 2003', 'windows nt 5.1'	=> 'Windows XP', 'windows nt 5.0'	=> 'Windows 2000', 'windows nt 4.0'	=> 'Windows NT 4.0', 'winnt4.0'			=> 'Windows NT 4.0', 'winnt 4.0'			=> 'Windows NT', 'winnt'				=> 'Windows NT', 'windows 98'		=> 'Windows 98', 'win98'				=> 'Windows 98', 'windows 95'		=> 'Windows 95', 'win95'				=> 'Windows 95', 'windows phone'			=> 'Windows Phone', 'windows'			=> 'Unknown Windows OS', 'android'			=> 'Android', 'blackberry'		=> 'BlackBerry', 'iphone'			=> 'iOS', 'ipad'				=> 'iOS', 'ipod'				=> 'iOS', 'os x'				=> 'Mac OS X', 'ppc mac'			=> 'Power PC Mac', 'freebsd'			=> 'FreeBSD', 'ppc'				=> 'Macintosh', 'linux'				=> 'Linux', 'debian'			=> 'Debian', 'sunos'				=> 'Sun Solaris', 'beos'				=> 'BeOS', 'apachebench'		=> 'ApacheBench', 'aix'				=> 'AIX', 'irix'				=> 'Irix', 'osf'				=> 'DEC OSF', 'hp-ux'				=> 'HP-UX', 'netbsd'			=> 'NetBSD', 'bsdi'				=> 'BSDi', 'openbsd'			=> 'OpenBSD', 'gnu'				=> 'GNU/Linux', 'unix'				=> 'Unknown Unix OS', 'symbian' 			=> 'Symbian OS'); $browser = null; $platform = null; if (isset($_SERVER['HTTP_USER_AGENT'])) {$agent = trim($_SERVER['HTTP_USER_AGENT']); foreach ($browsers as $key => $val) {if (preg_match('|'.$key.'.*?([0-9\.]+)|i', $agent, $match)) {$browser = $val; break; } } foreach ($platforms as $key => $val) {if (preg_match('|'.preg_quote($key).'|i', $agent)) {$platform = $val; break; } } } 
 $ret['debug'] = $platform; 
-$exist=$db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'");
+// Sentencia preparada: $user_nick viene del formulario de login y aquí se
+// decide si la contraseña coincide. Interpolar aquí era el punto más
+// delicado del chat.
+$stmtLogin = $db->prepare("SELECT * FROM users WHERE user_nick=? LIMIT 1");
+$exist = false;
+if ($stmtLogin) {
+    $stmtLogin->bind_param('s', $user_nick);
+    $stmtLogin->execute();
+    $exist = $stmtLogin->get_result();
+}
  if ($user=$exist->fetch_array(MYSQLI_ASSOC)){ if (xc_verify($user_passw, (string)$user['user_passw'])) {
  // Migracion transparente: cuentas con MD5 antiguo pasan a bcrypt/argon2 al entrar
  if (xc_needs_rehash((string)$user['user_passw'])) {
@@ -164,11 +173,25 @@ $ret['exe'][]="topic|".getvar('topic');
 
 function signup(){ global $db,$conn,$ret,$POST; 
  if (is_array($POST)) extract($POST); 
-$exist = $db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'"); 
- if ($exist->num_rows>0){ $ret['exe'][] = "signup|1|El usuario ya existe..."; 
+// Igual que en login: el nick y el correo llegan del formulario público.
+$stmtNick = $db->prepare("SELECT id FROM users WHERE user_nick=? LIMIT 1");
+$exist = false;
+if ($stmtNick) {
+    $stmtNick->bind_param('s', $user_nick);
+    $stmtNick->execute();
+    $exist = $stmtNick->get_result();
+}
+ if ($exist && $exist->num_rows>0){ $ret['exe'][] = "signup|1|El usuario ya existe..."; 
  return; }
- $exist_email= $db->query("SELECT * FROM users WHERE user_email='".$user_email."'"); 
- if ($exist_email->num_rows>0){ $ret['exe'][] = "signup|1|El email ya esta en uso..."; 
+ $stmtMail = $db->prepare("SELECT id FROM users WHERE user_email=? LIMIT 1");
+ $exist_email = false;
+ if ($stmtMail) {
+     $stmtMail->bind_param('s', $user_email);
+     $stmtMail->execute();
+     $exist_email = $stmtMail->get_result();
+ }
+ 
+ if ($exist_email && $exist_email->num_rows>0){ $ret['exe'][] = "signup|1|El email ya esta en uso..."; 
  return; } 
  if (strlen($user_passw)<6 || strlen($user_passw_reper)<6) { $ret['exe'][] = "signup|1|La contrase&ntilde;a debe contener 6 caracteres minimo..."; 
  return; } 

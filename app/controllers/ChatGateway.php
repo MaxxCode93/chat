@@ -152,9 +152,19 @@ function handle_interno(): void
             continue;
         }
 
-        // Cada valor se escapa una sola vez, como antes.
+        // Cada valor se escapa una sola vez, como antes, pero con el escape
+        // de la CONEXIÓN en lugar de addslashes(). addslashes no sabe del
+        // charset: con utf8mb4 una secuencia multibyte puede atravesarlo. Si
+        // no hay base de datos disponible se cae a addslashes, que es lo que
+        // había, para no dejar el chat sin arrancar.
         foreach ($parametros as $k => $v) {
-            $parametros[$k] = is_string($v) ? addslashes($v) : $v;
+            if (!is_string($v)) {
+                continue;
+            }
+
+            $parametros[$k] = \Database::available()
+                ? \Database::escape($v)
+                : addslashes($v);
         }
 
         // $POST es la variable global que leen los métodos del chat (hacen
