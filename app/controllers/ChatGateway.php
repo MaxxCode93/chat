@@ -37,6 +37,24 @@ const ACCIONES_PUBLICAS = [
 // Acciones que un usuario anónimo (sin sesión) puede llamar.
 const ACCIONES_ANONIMAS = ['start', 'login', 'signup', 'bwords', 'rpass', 'rcode'];
 
+// Acciones que MODIFICAN estado y por tanto exigen token CSRF.
+//
+// El resto (message, start, frds, mis_amigos...) son de sólo lectura: pedirles
+// token no aporta seguridad y sí rompería el chat, porque el long-polling
+// manda varias por segundo desde pestañas que pueden estar desincronizadas.
+//
+// login y signup están aquí aunque sean anónimas: un formulario externo
+// podría iniciar sesión al usuario en una cuenta ajena (login CSRF) o
+// registrarlo sin querer.
+const ACCIONES_CON_CSRF = [
+    'message', 'send_sms', 'enviar_mensaje', 'del_sms', 'send_email',
+    'write', 'bye', 'changedata', 'kill', 'save', 'del_foto',
+    'adm_del_foto', 'mute', 'chgpassw', 'nopv', 'matate', 'bloquear',
+    'desbloquear', 'uban', 'topic', 'share', 'share_voice',
+    'send_youtube', 'trasnf_msg', 'deletefil', 'add_amigo', 'del_amigo',
+    'acept_a', 'decline_a', 'signup', 'login', 'rpass', 'rcode',
+];
+
 
 /**
  * handle() — punto de entrada del chat (antiguo server.php).
@@ -149,6 +167,24 @@ function handle_interno(): void
             && in_array($accion, ACCIONES_PUBLICAS, true)
             && method_exists($chat, $accion)
             && ($haySesion || in_array($accion, ACCIONES_ANONIMAS, true))) {
+
+            // CSRF. El token viaja como campo aparte del POST (no dentro de
+            // 'data'), así no interfiere con parse_str ni con los
+            // parámetros que esperan los métodos.
+            //
+            // Sin token, la acción se descarta en silencio: se responde lo
+            // mismo que a una acción desconocida. Devolver un error explícito
+            // sólo ayudaría a quien está probando el ataque.
+            if (in_array($accion, ACCIONES_CON_CSRF, true)
+                && !xc_csrf_check($_POST['csrf'] ?? null)) {
+                error_log(sprintf(
+                    '[CyberOne] CSRF rechazado: acción=%s ip=%s',
+                    $accion,
+                    (string) ($_SERVER['REMOTE_ADDR'] ?? '?')
+                ));
+                continue;
+            }
+
             $chat->$accion();
         }
     }

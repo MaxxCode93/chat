@@ -20,6 +20,13 @@ var XC = window.XC || { base: '', url: function (p) { return (this.base + '/' + 
    ------------------------------------------------------------------------ */
 var XC_ROUTE_MODE = 'pretty';   /* 'pretty' | 'fallback' */
 
+/* Token CSRF: lo inyecta la vista en window.XC.csrf. Si no está (por
+   ejemplo una vista antigua sin actualizar), se devuelve cadena vacía y el
+   servidor decide: sólo exige el token a las acciones que lo necesitan. */
+function token_csrf() {
+    return (window.XC && window.XC.csrf) ? window.XC.csrf : '';
+}
+
 function xc_endpoint(nombre) {
     if (XC_ROUTE_MODE === 'fallback') {
         return XC.url('index.php/' + String(nombre).replace(/^\/+/, ''));
@@ -143,7 +150,7 @@ var cmd = {
 
     proccess: function(w) {
         var data=(w)?w:'';      
-        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx});
+        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf()});
     },
 
     refresh: function(w) {

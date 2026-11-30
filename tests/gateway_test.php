@@ -226,6 +226,27 @@ check(
 
 echo "\nCon sesión iniciada\n";
 
+// ---------------------------------------------------------------------------
+// CSRF: con token la acción se ejecuta; sin token se descarta.
+//
+// Se comprueba por el EFECTO (la consulta que llega a la "base de datos"),
+// no por la respuesta: bloquear() no devuelve nada cuando el CSRF la corta,
+// así que mirar el JSON no distingue "no hizo nada" de "no la dejaron".
+// ---------------------------------------------------------------------------
+echo "\nCSRF\n";
+
+$csrfOk = xc_caso_completo($php, $hijosDisponibles, $root, 'bloquear', ['us' => 2, '__sesion' => 1]);
+$csrfNo = xc_caso_completo($php, $hijosDisponibles, $root, 'bloquear', ['us' => 2, '__sesion' => 1, '__sin_csrf' => 1]);
+
+$conToken = $csrfOk['sql'] ?? [];
+$sinToken = $csrfNo['sql'] ?? [];
+
+$insertaCon = (bool) preg_grep('/INSERT INTO blokings/', $conToken);
+$insertaSin = (bool) preg_grep('/INSERT INTO blokings/', $sinToken);
+
+check($insertaCon, 'con token: la acción se ejecuta', 'no se vio el INSERT; sql=' . json_encode($conToken) . ' fatal=' . json_encode($csrfOk['fatal'] ?? null));
+check(!$insertaSin, 'sin token: la acción se descarta', 'sql=' . json_encode($sinToken) . ' fatal=' . json_encode($csrfNo['fatal'] ?? null));
+
 foreach ($casosConSesion as [$act, $extra, $desc]) {
     // El hijo necesita saber que hay sesión: se pasa como variable extra.
     $extra['__sesion'] = 1;
@@ -262,8 +283,14 @@ function xc_run_case_inline(string $root, string $act, array $extra): string
     // definidas: sólo se puede volver a llamar a handle().
     $_SESSION = [];
 
+    // El registro de consultas es estático y se acumula entre casos: sin
+    // vaciarlo, un caso ve las consultas del anterior y las comprobaciones
+    // de efecto dan falsos positivos.
+    FakeMysqli::$log = [];
+
     $conSesion = !empty($extra['__sesion']);
-    unset($extra['__sesion']);
+    $sinCsrf = !empty($extra['__sin_csrf']);
+    unset($extra['__sesion'], $extra['__sin_csrf']);
 
     if ($conSesion) {
         $_SESSION['user_data'] = [
@@ -294,6 +321,8 @@ $payload = implode('&', $lineas);
         'data' => $payload,
         'svr' => 1,
         'sess' => 'testsess',
+        // Igual que el hijo: el token es un campo aparte del POST.
+        'csrf' => $sinCsrf ? '' : xc_csrf_token(),
     ];
 
     $errores = [];
@@ -327,7 +356,14 @@ $payload = implode('&', $lineas);
             . substr(trim(strip_tags($salida)), 0, 160);
     }
 
-    return (string) json_encode(['fatal' => $fatal, 'errors' => array_values(array_unique($errores))]);
+    // Mismo contrato que el hijo (gateway_case.php): ret y sql incluidos, o
+    // las comprobaciones de efecto no pueden funcionar en modo inline.
+    return (string) json_encode([
+        'fatal' => $fatal,
+        'errors' => array_values(array_unique($errores)),
+        'ret' => $GLOBALS['ret'] ?? null,
+        'sql' => array_values(array_unique(FakeMysqli::$log)),
+    ]);
 }
 
 
@@ -335,6 +371,38 @@ $payload = implode('&', $lineas);
  * Ejecuta un caso y devuelve [estado, detalle].
  *   estado: 'ok' | 'fail' | 'omit'
  */
+/**
+ * Ejecuta un caso y devuelve el JSON completo (fatal, errores, ret y sql).
+ *
+ * xc_ejecutar_caso() se queda con el veredicto; para comprobar el EFECTO de
+ * una acción hace falta ver las consultas que llegaron a la base de datos.
+ */
+function xc_caso_completo(string $php, bool $hijos, string $root, string $act, array $extra): array
+{
+    if ($hijos) {
+        $outFile = sys_get_temp_dir() . '/xc_full_' . md5($act . json_encode($extra)) . '.json';
+        @unlink($outFile);
+
+        shell_exec(sprintf(
+            'XC_CASE_OUT=%s %s %s --case %s %s 2>/dev/null',
+            escapeshellarg($outFile),
+            escapeshellarg($php),
+            escapeshellarg(__DIR__ . '/support/gateway_case.php'),
+            escapeshellarg($act),
+            escapeshellarg(json_encode($extra))
+        ));
+
+        $raw = (string) @file_get_contents($outFile);
+        @unlink($outFile);
+    } else {
+        $raw = xc_run_case_inline($root, $act, $extra);
+    }
+
+    $result = json_decode(trim($raw), true);
+
+    return is_array($result) ? $result : ['fatal' => 'no se pudo ejecutar', 'sql' => []];
+}
+
 function xc_ejecutar_caso(string $php, bool $hijos, string $root, string $act, array $extra): array
 {
     if ($hijos) {

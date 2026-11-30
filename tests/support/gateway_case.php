@@ -82,6 +82,15 @@ register_shutdown_function(static function () use (&$errors, &$fatal): void {
     $payload = json_encode([
         'fatal' => $fatal,
         'errors' => array_values(array_unique($errors)),
+        // $ret es la respuesta que el gateway acababa de codificar. Se
+        // publica para poder comprobar el EFECTO de una acción, no sólo que
+        // no haya avisos: "bloquear" sin token no da error, simplemente no
+        // bloquea, y eso sólo se ve aquí.
+        'ret' => $GLOBALS['ret'] ?? null,
+        // Consultas que llegaron a la "base de datos". Es la única forma de
+        // comprobar acciones que no devuelven nada ($ret vacío) pero que sí
+        // escriben: si el CSRF las bloquea, no aparece su INSERT/UPDATE.
+        'sql' => array_values(array_unique(FakeMysqli::$log)),
     ]);
 
     if ($out !== false && $out !== '' && $out !== null) {
@@ -103,7 +112,31 @@ Database::useConnection(new FakeMysqli());
 $act = $argv[2] ?? 'start';
 $extra = json_decode($argv[3] ?? '{}', true) ?: [];
 
+// Security.php PRIMERO, antes de tocar $_SESSION: llama a session_start()
+// con session.use_strict_mode=1, y eso REINICIA $_SESSION a lo que haya en
+// disco (aquí, nada). Si se poblara antes, session_start() la borraba y
+// todos los casos "con sesión" corrían en realidad como anónimos.
+// session.save_path viene vacío en algunos entornos (PHP-WASM): entonces los
+// ficheros de sesión no se escriben y session_start() devuelve una sesión
+// vacía. Se fija una ruta que existe para que la sesión simulada sobreviva.
+ini_set('session.save_path', sys_get_temp_dir());
+
+
+require_once $root . '/app/lib/Security.php';
+
 $_SESSION = [];
+
+// session_start() ANTES de poblar la sesión, y una sola vez.
+//
+// Dato clave de PHP: si una sesión ya está activa y se vuelve a llamar a
+// session_start(), PHP la CIERRA y la vuelve a leer de disco, descartando todo
+// lo que haya en memoria. Aquí dentro se llama dos veces (Security.php y
+// después xc_csrf_token()), y eso basta para perder la sesión simulada. Con
+// session_start() explícito aquí, las dos llamadas de dentro se saltan porque
+// la sesión ya está activa.
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // El protocolo real: los parámetros de la acción viajan DENTRO de 'data',
 // separados por %0D%0A, y handle() los saca con parse_str. Si se pasaran
@@ -112,7 +145,10 @@ $_SESSION = [];
 // Sesión simulada: el arnés lo pide con __sesion=1, que no es un parámetro
 // del protocolo y por eso se retira antes de construir el payload.
 $conSesion = !empty($extra['__sesion']);
-unset($extra['__sesion']);
+// Se guarda ANTES del unset: si no, la marca se borraba aquí y el caso
+// "sin token" acababa enviando un token válido.
+$sinCsrf = !empty($extra['__sin_csrf']);
+unset($extra['__sesion'], $extra['__sin_csrf']);
 
 if ($conSesion) {
     $_SESSION['user_data'] = [
@@ -148,12 +184,32 @@ $payload = preg_replace_callback(
     $payload
 );
 
-$_SESSION = [];
+// OJO: aquí NO se reinicia $_SESSION. La línea de arriba ya la pobló si el
+// caso pedía sesión; vaciarla dejaba a todos los casos "con sesión"
+// corriendo en realidad como anónimos (y por eso el CSRF los descartaba a
+// todos por igual).
+
+// Token CSRF, igual que lo manda assets/js/ajax.js: campo aparte del POST.
+// La sesión de arriba ya está poblada si el caso la pedía; aquí sólo se pide
+// el token. Sin esto, el gateway descarta las acciones que cambian estado.
+// __sin_csrf reproduce a un atacante: sesión válida, sin token.
+$csrf = $sinCsrf ? '' : xc_csrf_token();
+
 $_POST = [
     'data' => $payload,
     'svr' => 1,
     'sess' => 'testsess',
+    'csrf' => $csrf,
 ];
+
+// La sesión se deja ABIERTA a propósito.
+//
+// config.php sólo llama a session_start() si no hay sesión activa. Con la
+// sesión ya abierta aquí, esa llamada se salta y la sesión simulada llega
+// intacta al gateway. Si se cerrara, PHP la recargaría de disco al final del
+// script y, con session.use_strict_mode=1, descartaría el ID: los casos "con
+// sesión" corrían como anónimos sin que se notara.
+
 
 // --- Ejecución ------------------------------------------------------------
 // require en ámbito global: index.php hace lo mismo. Si se cargara desde

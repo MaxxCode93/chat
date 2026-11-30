@@ -39,6 +39,10 @@
  <script>
 /* Base pública del sitio: la inyecta index.php. */
 window.XC = { base: <?= json_encode(XC_BASE) ?>, url: function (p) { return this.base + '/' + String(p).replace(/^\/+/, ''); } };
+
+/* Token CSRF de la sesión. Se manda con cada petición al gateway para que
+   otra web no pueda reutilizar la sesión abierta del usuario. */
+window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token() : '') ?>;
 </script>
 </head>
 
