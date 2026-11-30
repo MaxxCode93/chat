@@ -1,20 +1,42 @@
 <?php
-session_start();
+require_once __DIR__ . '/xc_include/security.php';
+
 $_SESSION['zona']['home'] = "escritorio";
 $_SESSION['zona']['actual'] = "Escritorio";
-$admin_nick=$_SESSION['user_adm']['nick'];
 
 $ver_install = 'xc_include/INSTALL_YES';
 if (!file_exists($ver_install)) {
 header('Location: home');
+exit;
 }
 
 $ver_online = 'xc_include/ONLINE_YES';
-if (!file_exists($ver_online) && $_SESSION['user_adm']['mmto']!='offline') {
+if (!file_exists($ver_online) && ($_SESSION['user_adm']['mmto'] ?? '') !== 'offline') {
 header('Location: login');
+exit;
 }
-require_once("xc_include/settings.php");
-require_once("xc_".$adm_token."_admin/header.php");
+
+require_once __DIR__ . "/xc_include/settings.php";
+
+// ---------------------------------------------------------------------
+// El panel de administracion debe existir y estar autenticado.
+// Antes, si faltaba el directorio se producia un error fatal con la ruta
+// interna expuesta, y no se comprobaba la sesion de administrador.
+// ---------------------------------------------------------------------
+$admin_nick = $_SESSION['user_adm']['nick'] ?? '';
+$admin_dir  = __DIR__ . "/xc_" . preg_replace('/[^A-Za-z0-9]/', '', (string) $adm_token) . "_admin";
+
+if (!is_dir($admin_dir)) {
+    http_response_code(503);
+    exit('Panel de administracion no disponible.');
+}
+
+if ($admin_nick === '' || empty($_SESSION['user_adm']['adm'])) {
+    header('Location: login');
+    exit;
+}
+
+require_once $admin_dir . "/header.php";
 addAdmZona();
 
 $obj = new DiskUsage;

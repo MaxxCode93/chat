@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# Carpeta de archivos subidos por usuarios.
+# Nada de lo que hay aquí debe ejecutarse como código: solo servirse como
+# datos. Sin esto, subir "foto.php.jpg" o explotar una extensión mal filtrada
+# permite ejecución remota de código.
+# ---------------------------------------------------------------------------
+
+# Motor PHP apagado (mod_php)
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Nunca interpretar nada; servir como descarga si es ejecutable
+<FilesMatch "\.(php|phtml|php[0-9]|pht|phar|pl|py|cgi|sh|htaccess)$">
+    Require all denied
+</FilesMatch>
+
+# Sin listados de directorio
+Options -Indexes -ExecCGI
+
+# Tipo correcto para las descargas y sin sniffing
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

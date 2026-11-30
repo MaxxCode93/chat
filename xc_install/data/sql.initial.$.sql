@@ -204,7 +204,7 @@ CREATE TABLE `users` (
   `id` int(10) NOT NULL AUTO_INCREMENT,
   `user_nick` varchar(20) NOT NULL,
   `user_email` varchar(255) NOT NULL DEFAULT 'sin_email@cyberone.cu',
-  `user_passw` varchar(50) NOT NULL,
+  `user_passw` varchar(255) NOT NULL, -- ampliado: bcrypt=60 y argon2id=97 caracteres
   `user_sexo` varchar(1) NOT NULL,
   `user_age` varchar(2) NOT NULL,
   `acp` int(1) NOT NULL DEFAULT '0',

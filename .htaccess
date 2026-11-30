@@ -4,14 +4,38 @@
 # Correo: carlosmaxwell93@gmail.com
 # 
 
-<Files .htaccess>
- order allow,deny
- deny from all
+# Impide leer el .htaccess, pero permite que se sirvan los .htaccess de
+# subcarpetas como xc_uploads/.htaccess (necesario para su configuracion).
+<Files ".htaccess">
+    Require all denied
 </Files>
  	
 Options All -Indexes
 Options +FollowSymLinks
 RewriteEngine on
+
+# ---------------------------------------------------------------------------
+# Proteccion de archivos sensibles (Fase 0).
+# Los .php de estas carpetas siguen siendo accesibles donde toca, pero la
+# configuracion, los logs, los datos del instalador y los archivos subidos
+# NO deben servirse nunca en crudo.
+# ---------------------------------------------------------------------------
+<FilesMatch "\.(local\.php|log|dat|sql|md|ini|bak|old|sh|json|lock)$">
+    Require all denied
+</FilesMatch>
+
+# Credenciales y configuracion
+<Files "config.local.php">
+    Require all denied
+</Files>
+
+# Deshabilitar ejecucion de PHP en la carpeta de subidas
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+RedirectMatch 403 ^/xc_error/.*$
+RedirectMatch 403 ^/xc_install/data/.*$
 
 # Descomentar para forzar https para que funcione grabar audio
 #RewriteCond %{HTTPS} off

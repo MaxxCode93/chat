@@ -6,8 +6,28 @@ $ServerErrors = array();
 require_once('xc_include/settings.php');
 require_once('xc_include/func.inc.php');
 
+// +----------------------------------------------------------------------+
+// | BLOQUEO DE SEGURIDAD                                                  |
+// | Si el sitio ya está instalado, el instalador no debe poder ejecutarse: |
+// | al reenviar el formulario hace DROP TABLE de toda la base de datos.    |
+// | Se puede forzar una reinstalación borrando a mano el archivo          |
+// | xc_include/INSTALL_YES desde el servidor (no por web).                |
+// +----------------------------------------------------------------------+
+$ver_install = 'xc_include/INSTALL_YES';
+if (is_file($ver_install)) {
+    http_response_code(403);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ya instalado</title></head>'
+        . '<body style="font-family:system-ui,sans-serif;text-align:center;padding:4rem">'
+        . '<h1>El sitio ya está instalado</h1>'
+        . '<p>Por seguridad, el instalador está deshabilitado.</p>'
+        . '<p><a href="./">Ir al sitio</a></p>'
+        . '</body></html>';
+    exit;
+}
+
 $settings_file_name = 'xc_include/settings.php';
-$config_file_name = 'xc_include/config.php';
+$config_file_name = 'xc_include/config.local.php'; // credenciales fuera del repo
 $test = '1.txt';
 $ver_install = 'xc_include/INSTALL_YES';
 
@@ -28,17 +48,14 @@ if (!empty($_POST['install'])) {
 // | @author Maxwell
 // | @mail carlosmaxwell93@gmail.com
 // +------------------------------------------------------------------------+
+// Credenciales generadas por el instalador.
+// ESTE ARCHIVO NO DEBE SUBIRSE AL REPOSITORIO (esta en .gitignore).
+// +------------------------------------------------------------------------+
 
-session_start();
-$server = "'  . $_POST['sql_host'] . '";
-$username = "'  . $_POST['sql_user'] . '";
-$password = "'  . $_POST['sql_pass'] . '";
-$database = "'  . $_POST['sql_name'] . '";
-$now = time(); 
-$db = mysqli_connect($server, $username, $password, $database); 
-$db->set_charset("utf8"); 
-if (!$db) { exit("No se pudo conectar al servidor..."); 
-}
+$server = "'  . addslashes($_POST['sql_host']) . '";
+$username = "'  . addslashes($_POST['sql_user']) . '";
+$password = "'  . addslashes($_POST['sql_pass']) . '";
+$database = "'  . addslashes($_POST['sql_name']) . '";
 ?>';
 
 $file_content_settings = 
@@ -87,7 +104,7 @@ if ($config_file && $settings_file) {
     $now = date("d-m-Y H:i:s a");
 
     $sql = str_replace('{email_admin}', $_POST['admin_email'], $sql);
-    $sql = str_replace('{admin_password}', md5($_POST['admin_password']), $sql); 
+    $sql = str_replace('{admin_password}', password_hash($_POST['admin_password'], PASSWORD_DEFAULT), $sql); 
     $sql = str_replace('{admin_create_date}', $now, $sql);
 
     //crear tablas en la bd
@@ -168,7 +185,7 @@ if ($config_file && $settings_file) {
             $php = false;
             $disabled = true;
             }
-            if (!is_writable('xc_include/config.php')) {
+            if (!is_writable('xc_include') && !is_writable('xc_include/config.local.php')) {
             $is_writable_config = false;
             $disabled = true;
             }

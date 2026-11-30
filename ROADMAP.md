@@ -1,0 +1,131 @@
+# CyberOne — Plan de modernización
+
+Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reescritura),
+**long-polling optimizado** (sin WebSockets por ahora) y **rediseño completo de la UI**.
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| **0** | Seguridad y compatibilidad PHP 8 | ✅ **completada** — ver [`FASE-0-SEGURIDAD.md`](FASE-0-SEGURIDAD.md) |
+| 1 | PHP 8.4 + base de datos | ⏳ siguiente |
+| 2 | Refactor de `server.php` + SQL preparado | ⏳ |
+| 3 | Long-polling optimizado | ⏳ |
+| 4 | Rediseño de UI | ⏳ |
+| 5 | Proyecto: Docker, CI, tests | ⏳ |
+
+---
+
+## Fase 1 — PHP 8.4 y base de datos
+
+**Objetivo:** cerrar los problemas estructurales de datos antes de tocar la lógica.
+
+- [ ] `utf8mb4` en todas las tablas (hoy 1 en `latin1`, 13 en `utf8` de 3 bytes → los emojis se corrompen)
+- [ ] MyISAM → **InnoDB** (15 tablas): transacciones, integridad y bloqueo por fila
+- [ ] Índices reales: `cmds.id`, `cmds.mtime`, `users.user_online`, `users.user_last`, `mess.fecha`
+- [ ] Unificar las dos conexiones (`mysqli` + `PDO`) en una sola capa
+- [ ] `declare(strict_types=1)` en los archivos nuevos
+- [ ] Sustituir `addslashes` por escape correcto
+- [ ] Columnas con nombres y tipos coherentes (`user_age varchar(2)`, `user_mess int(50)`…)
+
+**Riesgo:** migración de datos. Se hará con script + copia de seguridad previa y verificación de conteos.
+
+---
+
+## Fase 2 — Refactor y SQL preparado
+
+**Objetivo:** desmontar el monolito sin cambiar el contrato del cliente.
+
+`xc_clases/server.php` → 1.448 líneas, 60 métodos, 148 consultas sin preparar.
+
+```
+xc_app/
+├── Auth/          AuthController · PasswordService · SessionService
+├── Chat/          ChatController · MessageRepository · PresenceService
+├── Friends/       FriendController · FriendRepository
+├── Files/         UploadController · UploadValidator · ImageProcessor
+├── Moderation/    ModerationController · BanRepository
+├── Admin/         AdminController
+└── Support/       Db (PDO) · Validator · Response
+```
+
+- [ ] PDO con **consultas preparadas** en el 100 % de las consultas
+- [ ] Fuera `extract($_POST)` (hoy convierte cualquier campo en variable local)
+- [ ] Tokens **CSRF** en todos los POST
+- [ ] Validación centralizada de entrada
+- [ ] Contraseñas: quitar el soporte MD5 cuando no queden cuentas legacy
+- [ ] Tests de integración de los flujos críticos
+
+**Clave:** el formato de respuesta (`exe`, `act`, `svr`) se mantiene intacto, así que el
+frontend sigue funcionando durante todo el refactor.
+
+---
+
+## Fase 3 — Long-polling optimizado
+
+**Decisión:** mantener polling, pero dejar de malgastar peticiones.
+
+Hoy: ping cada 5 s **por usuario**. 1.000 usuarios conectados = 200 req/s que casi siempre
+devuelven "no hay nada".
+
+- [ ] Intervalo adaptativo: 5 s con actividad → 15-30 s en reposo
+- [ ] El servidor mantiene la petición abierta hasta ~25 s si no hay novedades (long-poll real)
+- [ ] Consulta única por ciclo en vez de varias
+- [ ] Índice en `cmds(id)` para que el barrido sea O(log n)
+- [ ] Pausa automática al cambiar de pestaña (`visibilitychange`)
+- [ ] Reconexión con backoff exponencial y aviso de "sin conexión"
+- [ ] Limpieza de `cmds` por evento, no por contador de sesión
+
+Resultado esperado: **60-80 % menos peticiones** con la misma sensación de inmediatez.
+
+---
+
+## Fase 4 — Rediseño de UI
+
+**Objetivo:** interfaz moderna, mobile-first y accesible, con la misma funcionalidad.
+
+Estado actual: `home.tpl` (67 KB), 28 `<script>` inline, 141 `id`, 3 copias de Bootstrap y 2 de jQuery.
+
+### Sistema de diseño
+- [ ] Tokens: color, tipografía (Inter o system-ui), espaciado, radios, sombras
+- [ ] **Modo claro / oscuro / automático** persistido
+- [ ] Componentes: botón, input, modal, dropdown, toast, avatar, badge, skeleton, tooltip
+- [ ] Estados vacíos y de carga con *skeletons* en lugar de spinners
+
+### Estructura
+- [ ] Layout responsive: sidebar de salas/amigos + panel de chat + lista de usuarios
+- [ ] Móvil: navegación por pestañas con gestos
+- [ ] `home.tpl` → plantillas + componentes con Vite
+- [ ] Sustituir jQuery por JS moderno (módulos ES)
+- [ ] Accesibilidad: foco visible, `aria-*`, contraste AA, navegación por teclado, `prefers-reduced-motion`
+- [ ] Limpieza de assets duplicados (~15 MB recuperables)
+
+### Detalles que se notan
+- [ ] Entrada de mensajes con autocompletado de `@usuario` y emojis
+- [ ] Indicador de "escribiendo…" (ya existe en el protocolo)
+- [ ] Reacciones y respuestas citadas
+- [ ] Búsqueda con resultados instantáneos
+- [ ] Notificaciones nativas del navegador
+
+**Compatibilidad:** la UI nueva habla el mismo protocolo que la vieja, así que se puede
+activar por usuario (`?ui=nueva`) y comparar antes de cambiar a todos.
+
+---
+
+## Fase 5 — Proyecto
+
+- [ ] `README.md` real: qué es, requisitos, instalación, estructura
+- [ ] `LICENSE`
+- [ ] `composer.json` con autoload PSR-4 y dependencias
+- [ ] `docker-compose.yml`: PHP 8.4 + MySQL 8 + phpMyAdmin
+- [ ] GitHub Actions: `php -l`, PHPStan, tests
+- [ ] Migraciones SQL versionadas
+- [ ] Copias de seguridad documentadas
+
+---
+
+## Decisiones pendientes
+
+1. **Panel de administración**: `xc_PnHjZR_admin/` no está en el repositorio (28 rutas del
+   `.htaccess` apuntan a él). ¿Existe en privado o hay que reconstruirlo? Afecta a la Fase 4.
+2. **Servidor de producción**: ¿Apache + PHP-FPM? ¿Hay posibilidad de Redis?
+3. **Volumen de usuarios** esperado: condiciona si el polling adaptativo es suficiente o
+   conviene adelantar WebSockets.

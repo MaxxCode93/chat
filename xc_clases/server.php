@@ -1,30 +1,66 @@
 <?php  
 namespace Server; 
 use App; 
+
+// +----------------------------------------------------------------------+
+// | Endurecimiento previo a cualquier salida                              |
+// | - Errores al log, nunca al navegador                                 |
+// | - MySQLi sin excepciones fatales (un error SQL ya no mata la petición)|
+// | - Sesión con cookie HttpOnly / SameSite                              |
+// +----------------------------------------------------------------------+
+require_once __DIR__ . '/../xc_include/security.php';
+
 spl_autoload_register(function ($nombre_clase) { $nombre_clase = str_replace('\\', '/', $nombre_clase); 
 include $nombre_clase . '.php'; }); 
-ini_set("log_errors", 1); 
-ini_set("error_log", "../xc_error/php-error.log"); 
-error_reporting(1); 
 $ret=array(); 
-include "../xc_include/config.php"; 
-$data=$_POST['data']; 
-$prts=explode("%0D%0A",$data); 
-$chat=new chat; 
+include __DIR__ . "/../xc_include/config.php"; 
+
+// ----------------------------------------------------------------------
+// Lista blanca de acciones.
+// Solo estos métodos del objeto chat pueden invocarse desde el cliente.
+// Cualquier otra acción (incluidos métodos internos como insert, get,
+// querystr, getvar...) se descarta: antes bastaba con enviar
+// act=insert&... para invocar cualquier método de la clase.
+// ----------------------------------------------------------------------
+const ACCIONES_PUBLICAS = [
+    'start', 'login', 'signup', 'message', 'bwords', 'rpass', 'rcode',
+    'send_sms', 'enviar_mensaje', 'viewsms', 'del_sms', 'seeall',
+    'ver_sol_amigos', 'mis_amigos', 'frds', 'amigos', 'add_amigo',
+    'del_amigo', 'acept_a', 'decline_a', 'chk_sol_a', 'mi_staff',
+    'send_email', 'write', 'bye', 'changedata', 'find', 'kill', 'save',
+    'del_foto', 'adm_del_foto', 'mute', 'chgpassw', 'rating', 'nopv',
+    'matate', 'bloquear', 'desbloquear', 'viewban', 'uban', 'topic',
+    'share', 'share_voice', 'send_youtube', 'trasnf_msg', 'deletefil',
+];
+
+// Acciones que un usuario anónimo (sin sesión) puede llamar.
+const ACCIONES_ANONIMAS = ['start', 'login', 'signup', 'bwords', 'rpass', 'rcode'];
+
+$data = isset($_POST['data']) ? (string) $_POST['data'] : '';
+$prts = explode("%0D%0A", $data); 
+$chat = new chat; 
+$haySesion = isset($_SESSION['user_data']['id']) && (int) $_SESSION['user_data']['id'] > 0;
+
 if (!isset($ret['errors'])) 
 	foreach($prts as $pt)
 	{ if ($pt!=''){ parse_str($pt,$POST); 
 foreach($POST as $k=>$v){ $POST[$k]=addslashes($v); } 
 extract($POST);
- if (method_exists($chat,$act)){ $chat->$act(); } } } 
- $svr=$_POST['svr']; 
+ $accion = isset($act) ? (string) $act : '';
+ if ($accion !== '' 
+     && in_array($accion, ACCIONES_PUBLICAS, true)
+     && method_exists($chat, $accion)
+     && ($haySesion || in_array($accion, ACCIONES_ANONIMAS, true))) {
+     $chat->$accion();
+ } } } 
+ $svr = isset($_POST['svr']) ? (int) $_POST['svr'] : 0; 
  $myself=(isset($_SESSION['user_data']))?$_SESSION['user_data']['id']:0; 
  $counter = (isset($_SESSION['counter']))?$_SESSION['counter']:0; 
  if ($svr>0){ 
  if ($counter==15) $db->query("DELETE FROM cmds WHERE mtime<".($now-600)); 
  if ($counter==6 || $counter==12) $db->query("UPDATE users SET user_last=$now WHERE id=".$myself); 
  if ($counter==15){ $qry=$db->query("SELECT * FROM users WHERE user_online='1' AND user_last <".($now-600));
- while($row=$qry->fetch_array(MYSQLI_ASSOC)){ 
+ if ($qry) while($row=$qry->fetch_array(MYSQLI_ASSOC)){ 
   extract($row); 
  $db->query("UPDATE users SET user_online='0', user_status='2' WHERE id=".$id); 
  insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>"bye|$id|0")); 
@@ -32,7 +68,7 @@ extract($POST);
  } 
   $lastsvr=$svr; 
   $exe=$db->query("SELECT * FROM cmds WHERE (id>$svr AND mfrom<>$myself AND (mdest=0 OR mdest=$myself)) ORDER BY id ASC"); 
- if ($exe->num_rows>0) { 
+ if ($exe && $exe->num_rows>0) { 
   while($row=$exe->fetch_array(MYSQLI_ASSOC)) { 
   extract($row);   
   $ret[$type][]=$cmd; 
@@ -95,7 +131,16 @@ extract($POST);
 $browsers = array('OPR'			=> 'Opera', 'Flock'			=> 'Flock', 'Edge'			=> 'Spartan', 'Chrome'		=> 'Google Chrome', 'Opera.*?Version'	=> 'Opera', 'Opera'			=> 'Opera', 'MSIE'			=> 'Internet Explorer', 'Internet Explorer'	=> 'Internet Explorer', 'Trident.* rv'	=> 'Internet Explorer', 'Shiira'		=> 'Shiira', 'Firefox'		=> 'Firefox', 'Chimera'		=> 'Chimera', 'Phoenix'		=> 'Phoenix', 'Firebird'		=> 'Firebird', 'Camino'		=> 'Camino', 'Netscape'		=> 'Netscape', 'OmniWeb'		=> 'OmniWeb', 'Safari'		=> 'Safari', 'Mozilla'		=> 'Mozilla', 'Konqueror'		=> 'Konqueror', 'icab'			=> 'iCab', 'Lynx'			=> 'Lynx', 'Links'			=> 'Links', 'hotjava'		=> 'HotJava', 'amaya'			=> 'Amaya', 'IBrowse'		=> 'IBrowse', 'Maxthon'		=> 'Maxthon', 'Ubuntu'		=> 'Ubuntu Web Browser'); $platforms = array('windows nt 10.0'	=> 'Windows 10', 'windows nt 6.3'	=> 'Windows 8.1', 'windows nt 6.2'	=> 'Windows 8', 'windows nt 6.1'	=> 'Windows 7', 'windows nt 6.0'	=> 'Windows Vista', 'windows nt 5.2'	=> 'Windows 2003', 'windows nt 5.1'	=> 'Windows XP', 'windows nt 5.0'	=> 'Windows 2000', 'windows nt 4.0'	=> 'Windows NT 4.0', 'winnt4.0'			=> 'Windows NT 4.0', 'winnt 4.0'			=> 'Windows NT', 'winnt'				=> 'Windows NT', 'windows 98'		=> 'Windows 98', 'win98'				=> 'Windows 98', 'windows 95'		=> 'Windows 95', 'win95'				=> 'Windows 95', 'windows phone'			=> 'Windows Phone', 'windows'			=> 'Unknown Windows OS', 'android'			=> 'Android', 'blackberry'		=> 'BlackBerry', 'iphone'			=> 'iOS', 'ipad'				=> 'iOS', 'ipod'				=> 'iOS', 'os x'				=> 'Mac OS X', 'ppc mac'			=> 'Power PC Mac', 'freebsd'			=> 'FreeBSD', 'ppc'				=> 'Macintosh', 'linux'				=> 'Linux', 'debian'			=> 'Debian', 'sunos'				=> 'Sun Solaris', 'beos'				=> 'BeOS', 'apachebench'		=> 'ApacheBench', 'aix'				=> 'AIX', 'irix'				=> 'Irix', 'osf'				=> 'DEC OSF', 'hp-ux'				=> 'HP-UX', 'netbsd'			=> 'NetBSD', 'bsdi'				=> 'BSDi', 'openbsd'			=> 'OpenBSD', 'gnu'				=> 'GNU/Linux', 'unix'				=> 'Unknown Unix OS', 'symbian' 			=> 'Symbian OS'); $browser = null; $platform = null; if (isset($_SERVER['HTTP_USER_AGENT'])) {$agent = trim($_SERVER['HTTP_USER_AGENT']); foreach ($browsers as $key => $val) {if (preg_match('|'.$key.'.*?([0-9\.]+)|i', $agent, $match)) {$browser = $val; break; } } foreach ($platforms as $key => $val) {if (preg_match('|'.preg_quote($key).'|i', $agent)) {$platform = $val; break; } } } 
 $ret['debug'] = $platform; 
 $exist=$db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'");
- if ($user=$exist->fetch_array(MYSQLI_ASSOC)){ if (md5($user_passw)==$user['user_passw']) { $info=new info; $dataip=$info->dataip(); 
+ if ($user=$exist->fetch_array(MYSQLI_ASSOC)){ if (xc_verify($user_passw, (string)$user['user_passw'])) {
+ // Migracion transparente: cuentas con MD5 antiguo pasan a bcrypt/argon2 al entrar
+ if (xc_needs_rehash((string)$user['user_passw'])) {
+     $nuevoHash = xc_hash($user_passw);
+     $stmtRehash = $db->prepare("UPDATE users SET user_passw=? WHERE id=?");
+     if ($stmtRehash) { $stmtRehash->bind_param('si', $nuevoHash, $user['id']); $stmtRehash->execute(); $stmtRehash->close(); $user['user_passw'] = $nuevoHash; }
+ }
+ // Evita fijacion de sesion al autenticarse
+ session_regenerate_id(true);
+ $info=new info; $dataip=$info->dataip(); 
  if ($user['user_priv']==0){ $ips=''; 
  foreach ($dataip as $ip){ $ips.=" OR ip LIKE '%".$ip."%'"; } 
  $qry=$db->query("SELECT * FROM ip_ban WHERE user='".$user_nick."' ".$ips);
@@ -204,8 +249,8 @@ $exist = $db->query("SELECT * FROM users WHERE user_nick='".$user_nick."'");
  return; 
  }
  $user_thumb="default.png";
- $activation=md5($user_email.time());
- $new = array( 'user_nick' => $user_nick, 'user_passw' => md5($user_passw), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'user_register' => date("d-m-Y h:i:s a"), 'user_ip' => $dataip[0], 'code' => $activation ); 
+ $activation=bin2hex(random_bytes(16));
+ $new = array( 'user_nick' => $user_nick, 'user_passw' => xc_hash($user_passw), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'user_register' => date("d-m-Y h:i:s a"), 'user_ip' => $dataip[0], 'code' => $activation ); 
  $user = insert('users',$new);  
 //busca registro por email
  $sql2 = $db->query("SELECT * FROM config");
@@ -748,12 +793,12 @@ $getus = $db->query("SELECT * FROM users WHERE id='$myself'");
 $fetchus = $getus->fetch_array(MYSQLI_ASSOC);
 $oldmail = $fetchus['user_email'];
 if ($email==$oldmail || $email=='') {
-$qry=$db->query("UPDATE users SET user_status='".$status."',user_sexo='".$sexo."',user_age='".$edad."',firma='".utf8_encode($firma)."' WHERE id=".$myself); 
+$qry=$db->query("UPDATE users SET user_status='".$status."',user_sexo='".$sexo."',user_age='".$edad."',firma='".$firma."' WHERE id=".$myself); 
 }else{ 
  ///////////////////////////////////////////////////////////////////// Cambiar correo
 $chk_email = $db->query("SELECT * FROM users WHERE user_email='$email'");
 if ($chk_email->num_rows >= 1) return $ret['exe'][]="alertas|err_email_inuse";
-$qry=$db->query("UPDATE users SET user_status='".$status."',new_email='".$email."',user_sexo='".$sexo."',user_age='".$edad."',firma='".utf8_encode($firma)."' WHERE id=".$myself); 
+$qry=$db->query("UPDATE users SET user_status='".$status."',new_email='".$email."',user_sexo='".$sexo."',user_age='".$edad."',firma='".$firma."' WHERE id=".$myself); 
 include 'smtp/Send_Mail.php';
 $site_name= getvar('site_name');
 $config = $db->query("SELECT * FROM config");
@@ -787,9 +832,9 @@ Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name)
 $ret['exe'][]="alertas|chk_email"; 
 ///////////////////////////////////////////////////////////////////// Cambiar correo
  }
- if ($db->affected_rows){ $cmd="changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".utf8_encode($firma); 
+ if ($db->affected_rows){ $cmd="changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".$firma; 
  insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>$cmd)); }
- else{ $ret['exe'][] = "changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".utf8_encode($firma); } }
+ else{ $ret['exe'][] = "changeprof|".$myself."|".$status."|".$sexo."|".$edad."|".$firma; } }
  
  function find()
  { global $db,$POST,$ret; extract($POST); 
@@ -997,12 +1042,15 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  return; } 
  if (strlen($changePass1)<6 || strlen($changePass2)<6 || strlen($changePass3)<6) { $ret['exe'][] = "myalert|Las contrase&ntilde;as deben contener minimo 6 caracteres"; 
  return; } 
- if (md5($changePass1)!=$actual) { $ret['exe'][] = "myalert|La contrase&ntilde;a actual no coincide"; 
+ if (!xc_verify($changePass1, (string)$actual)) { $ret['exe'][] = "myalert|La contrase&ntilde;a actual no coincide"; 
  return; } 
  if ($changePass2!=$changePass3) { $ret['exe'][] = "myalert|Las contrase&ntilde;as no coinciden"; 
  return; } 
- $qry = $db->query("UPDATE users SET user_passw='".md5($changePass2)."' WHERE id=".$myself); 
- if ($qry) { $_SESSION['user_data']['user_passw'] = md5($changePass2); $ret['exe'][] = "chgpassw"; }
+ $nuevoHash = xc_hash($changePass2);
+ $stmtPass = $db->prepare("UPDATE users SET user_passw=? WHERE id=?");
+ $okPass = false;
+ if ($stmtPass) { $stmtPass->bind_param('si', $nuevoHash, $myself); $okPass = $stmtPass->execute(); $stmtPass->close(); }
+ if ($okPass) { $_SESSION['user_data']['user_passw'] = $nuevoHash; $ret['exe'][] = "chgpassw"; }
  else{ $ret['exe'][] = "myalert|Disculpe ha ocurrido un error"; 
  return; } } 
  
@@ -1077,7 +1125,7 @@ $qry6=$db->query("UPDATE staff SET staff_thumb='$foto_default' WHERE staff_id= '
  extract($POST); $mypriv=$this->get('user_priv'); 
  if (($mypriv&255)!=255) { $ret['exe'][] = "write_msg|0|0|sys|*** Privilegios insuficientes...|system"; 
  return; } 
- putvar('topic',utf8_encode($text)); 
+ putvar('topic',$text); 
  thelog('../xc_error/topic.log',$_SESSION['user_data']['user_nick']." -> Cambia topic a: ".urldecode($text).""); 
  return $ret['exe'][] = "savetopic|1"; 
  } 

@@ -51,7 +51,7 @@ if($num > 0){
     $email_us = $fetchconfig_mail['user_email'];
  
     $newpass=crear_newpass();
-    $newpassmd5=md5($newpass); 
+    $newpassmd5=xc_hash($newpass);
 
     $to=$email_us;
     $subject="Recuperar Clave";
@@ -62,6 +62,7 @@ if($num > 0){
     $body = str_replace('{var_user_pass}', $user_pass, $body);
     Send_Mail($to,$subject,$body,$host,$user,$pass,$port,$secure);
 
+    // Nota: la nueva clave se guarda con password_hash() (ver xc_include/passwords.php)
     $query_up = "UPDATE users SET user_passw=:newpassmd5, code=:user_pass WHERE id=:id_us";
     $query3 = $conn->prepare($query_up);
 	$query3->bindParam(':id_us',$id_us,PDO::PARAM_INT);
