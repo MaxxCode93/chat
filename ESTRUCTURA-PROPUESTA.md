@@ -1,284 +1,224 @@
-# Propuesta de nueva estructura del proyecto
+# Propuesta de estructura — ajustada a tus condiciones
 
-**Fecha:** 30 de noviembre de 2026
-**Estado:** pendiente de aprobación — no se ha modificado nada
+**Estado:** pendiente de aprobación · no se ha modificado nada de código
 
 ---
 
-## 1. Diagnóstico de la estructura actual
+## Tres condiciones que manda tu mensaje
 
-```
-chat/
-├── admin.php            ← controlador suelto en la raíz
-├── downfile.php         ← idem
-├── home.php             ← idem
-├── index.php            ← idem
-├── install.php          ← 405 líneas mezclando lógica y HTML
-├── .htaccess            ← 43 reglas de reescritura
-├── xc_clases/           ← "clases" (en realidad controladores y un monolito)
-├── xc_error/            ← logs dentro del docroot
-├── xc_include/          ← config + 677 KB de GeoIP + funciones
-├── xc_install/          ← datos del instalador accesibles por web
-├── xc_signup/           ← activación, recuperación, cambio de email
-├── xc_static/           ← 14 MB de assets (3 Bootstrap, 2 jQuery)
-├── xc_uploads/          ← archivos de usuarios dentro del docroot
-└── xc_web/              ← 7,4 MB de assets que solo usa el welcome
-```
-
-### Problemas concretos
-
-| Problema | Consecuencia |
+| Condición | Cómo se cumple |
 |---|---|
-| Todo mezclado: lógica, vistas, config y assets en el mismo nivel | Cualquiera puede pedir `/xc_include/config.php` si el `.htaccess` falla |
-| Logs y datos del instalador dentro del docroot | Fuga de rutas internas y del esquema SQL |
-| Prefijo `xc_` en todo | 253 referencias que hay que mantener; el prefijo no aporta nada |
-| 43 `RewriteRule` a mano | Cada URL nueva = tocar el `.htaccess` y arriesgar conflictos |
-| Controladores en la raíz (`home.php`, `admin.php`…) | Imposible distinguir qué es punto de entrada y qué es librería |
-| `xc_clases/server.php` con 60 métodos | Un solo archivo de 1.448 líneas con toda la lógica del chat |
-| Assets duplicados | ~15 MB de Bootstrap y jQuery repetidos, versiones distintas |
-| Sin separación dev/producción | Dependencias, caches y tests mezclados con el código |
+| **Sin Composer** | Autoload propio con `spl_autoload_register` (ya lo usas en `server.php`). Las dependencias (PHPMailer, GeoIP) viven en el repo, en `app/lib/`. |
+| **Pocas carpetas** | De 8 carpetas con prefijo → **6 carpetas planas**. Sin `Http/`, sin `Modules/`, sin `Support/`, sin `resources/`. |
+| **El chat sigue siendo el mismo** | **Rangos, privilegios, estrellas y todo lo demás no se tocan.** Se mueven de sitio, no se reescriben. Detalle en la sección 3. |
 
 ---
 
-## 2. Estructura propuesta
+## 1. La estructura
 
 ```
 chat/
 │
-├── public/                        ← ÚNICO directorio expuesto por el servidor
-│   ├── index.php                  ← front controller (todo pasa por aquí)
-│   ├── .htaccess                  ← 3 reglas, no 43
-│   ├── assets/
-│   │   ├── css/app.css            ← compilado
-│   │   ├── js/app.js              ← compilado
-│   │   └── img/                   ← logotipos, favicons
-│   └── uploads/                   ← archivos de usuarios
-│       ├── avatars/
-│       ├── files/
-│       ├── voice/
-│       └── .htaccess              ← sin ejecución de PHP
+├── index.php              ← ÚNICO php en la raíz: front controller + router
+├── .htaccess              ← 3 reglas en vez de 43
 │
-├── app/                           ← código, FUERA del docroot
-│   ├── Http/
-│   │   ├── Kernel.php             ← arranque: config, sesión, errores
-│   │   ├── Router.php
-│   │   ├── Request.php
-│   │   ├── Response.php
-│   │   ├── Middleware/
-│   │   │   ├── AuthMiddleware.php
-│   │   │   ├── CsrfMiddleware.php
-│   │   │   └── RateLimitMiddleware.php
-│   │   └── Controllers/
-│   │       ├── HomeController.php
-│   │       ├── GatewayController.php   ← el antiguo server.php
-│   │       └── AccountController.php
+├── app/                   ← el código. Todo lo que no es accesible por URL.
+│   ├── bootstrap.php      ← arranque: config, autoload, seguridad, sesión
+│   ├── routes.php         ← todas las URLs del sitio en un solo archivo
+│   ├── Controller.php     ← clase base (render, json, redirect)
 │   │
-│   ├── Modules/                   ← una carpeta por dominio
-│   │   ├── Auth/
-│   │   │   ├── AuthController.php
-│   │   │   ├── AuthService.php
-│   │   │   ├── PasswordHasher.php
-│   │   │   └── UserRepository.php
-│   │   ├── Chat/
-│   │   │   ├── ChatController.php
-│   │   │   ├── MessageService.php
-│   │   │   ├── MessageRepository.php
-│   │   │   └── CommandQueue.php
-│   │   ├── Contacts/              ← amigos y bloqueos
-│   │   ├── Presence/              ← usuarios online
-│   │   ├── Media/                 ← subidas, avatares, notas de voz
-│   │   ├── Moderation/            ← bans, mute, palabras prohibidas
-│   │   └── Admin/                 ← se construye al final
+│   ├── controllers/       ← reciben la petición y llaman al módulo
+│   │   ├── HomeController.php
+│   │   ├── AuthController.php
+│   │   ├── GatewayController.php    ← el antiguo xc_clases/server.php
+│   │   ├── AccountController.php
+│   │   ├── MediaController.php      ← subidas y descargas (antes 4 archivos)
+│   │   └── InstallController.php
 │   │
-│   ├── Support/
-│   │   ├── Database/
-│   │   │   ├── Connection.php
-│   │   │   └── QueryBuilder.php
-│   │   ├── Security/
-│   │   │   ├── Csrf.php
-│   │   │   ├── Session.php
-│   │   │   └── PathGuard.php
-│   │   ├── Validation/
-│   │   └── Logging/
+│   ├── modules/           ← la lógica del chat, un archivo por dominio
+│   │   ├── auth.php       ← registro, login, activación, recuperar clave
+│   │   ├── chat.php       ← mensajes, salas, topic
+│   │   ├── ranks.php      ← RANGOS, PRIVILEGIOS, ESTRELLAS  ⚠️ intacto
+│   │   ├── contacts.php   ← amigos, bloqueos, solicitudes
+│   │   ├── presence.php   ← online, ausentes, last seen
+│   │   ├── media.php      ← avatares, archivos, notas de voz
+│   │   ├── moderation.php ← kick, ban, mute, palabras prohibidas
+│   │   └── admin.php      ← se escribe al final, desde cero
 │   │
-│   └── Views/                     ← plantillas PHP
-│       ├── layouts/
-│       ├── pages/
-│       ├── partials/
-│       └── errors/
+│   ├── lib/               ← piezas reutilizables, sin lógica de negocio
+│   │   ├── Database.php   ← una sola conexión (hoy hay mysqli + PDO a la vez)
+│   │   ├── Password.php   ← ya hecho en Fase 0
+│   │   ├── Security.php   ← ya hecho en Fase 0
+│   │   ├── Session.php
+│   │   ├── Csrf.php
+│   │   ├── Validator.php
+│   │   ├── GeoIP.php
+│   │   └── Mailer/        ← PHPMailer, tal y como está
+│   │
+│   ├── views/             ← plantillas
+│   │   ├── layout.php
+│   │   ├── home.php
+│   │   ├── install.php
+│   │   └── errors/
+│   │
+│   └── config/
+│       ├── config.php          ← ya no tiene credenciales (Fase 0)
+│       ├── config.local.php    ← credenciales (fuera de git)
+│       └── settings.php        ← nombre del sitio, token admin
 │
-├── config/
-│   ├── app.php
-│   ├── database.php
-│   ├── chat.php                   ← intervalo de polling, límites
-│   └── local.php.example          ← credenciales (ignorado por git)
+├── assets/                ← fusión de xc_static + xc_web
+│   ├── css/  js/  img/  fonts/  sound/
+│   ├── vendor/            ← bootstrap, jquery, icofont, alertify, aos…
+│   ├── plugins/
+│   └── skin/              ← home.tpl, welcome.tpl, offline.tpl
 │
-├── database/
-│   ├── schema.sql
-│   ├── migrations/
-│   │   ├── 001_create_users.sql
-│   │   └── ...
-│   └── seeds/
+├── uploads/               ← archivos de usuarios
+│   ├── files/  thumbs/  voice/  banners/  temp/
+│   └── .htaccess          ← sin ejecución de PHP
 │
-├── resources/                      ← fuentes de frontend (sin compilar)
-│   ├── css/
-│   │   └── app.css
-│   ├── js/
-│   │   ├── app.js
-│   │   ├── modules/
-│   │   │   ├── chat.js
-│   │   │   ├── presence.js
-│   │   │   └── uploader.js
-│   │   └── vendors.js
-│   └── views/                      ← si se adopta un motor de plantillas
+├── install/               ← instalador y su SQL
+│   ├── index.php
+│   └── schema.sql
 │
-├── storage/                        ← FUERA del docroot, nunca accesible por web
-│   ├── logs/
-│   │   ├── app.log
-│   │   └── php-error.log
-│   ├── cache/
-│   └── sessions/
+├── storage/               ← logs, cache, sesiones (nada de esto por URL)
+│   └── logs/
 │
-├── tests/
-│   ├── Unit/
-│   └── Feature/
-│
-├── vendor/                         ← Composer (ignorado por git)
-├── .env.example
-├── .gitignore
-├── composer.json
-├── package.json                    ← Vite para assets
-├── phpunit.xml
-├── README.md
-└── ROADMAP.md
+└── docs/                  ← los .md que ya tienes
+    ├── ROADMAP.md
+    ├── FASE-0-SEGURIDAD.md
+    └── ESTRUCTURA-PROPUESTA.md
 ```
 
----
+**6 carpetas.** Ninguna anidada más de dos niveles. Nada de `app/Http/Controllers/Auth/`.
 
-## 3. Equivalencias: de dónde viene cada cosa
+### Qué pasa con las URLs
 
-| Hoy | Después |
-|---|---|
-| `index.php`, `home.php` | `public/index.php` + `app/Http/Controllers/HomeController.php` |
-| `admin.php` | `app/Modules/Admin/` (al final) |
-| `install.php` | `app/Http/Controllers/InstallController.php` + `app/Views/install/` |
-| `downfile.php`, `downvoice.php` | `MediaController::download()` (un solo método) |
-| `xc_clases/server.php` | `GatewayController` → se reparte entre `Modules/*` |
-| `xc_clases/upload.php`, `file.php`, `resize.php` | `app/Modules/Media/` |
-| `xc_clases/smtp/` | Composer: `phpmailer/phpmailer` |
-| `xc_include/config.php` | `config/local.php` + `.env` |
-| `xc_include/func.inc.php` | `app/Support/` |
-| `xc_include/ip.php` + `GeoIP.dat` | `maxmind-db/reader` con `.mmdb` (actualizado y más ligero) |
-| `xc_include/settings.php` | `config/app.php` |
-| `xc_signup/*` | `Modules/Auth/` |
-| `xc_static/*`, `xc_web/*` | `resources/` (fuente) → `public/assets/` (compilado) |
-| `xc_uploads/*` | `public/uploads/` |
-| `xc_error/*.log` | `storage/logs/` |
-| `xc_install/data/*.sql` | `database/` |
-| 43 `RewriteRule` | 1 front controller + rutas en `app/Http/Router.php` |
-| `?page=users` | `/usuarios` (URLs limpias, definidas en un solo sitio) |
+Un solo archivo `routes.php`, todas las rutas juntas:
 
-**Resultado:** de 8 carpetas con prefijo, 4 `.php` sueltos en la raíz y 43 reglas
-de servidor → **1 directorio público, 7 módulos, 1 router**.
+```php
+// app/routes.php
+return [
+    '/'              => ['HomeController', 'index'],
+    '/server'        => ['GatewayController', 'handle'],   // el chat (AJAX)
+    '/login'         => ['AuthController', 'login'],
+    '/activation'    => ['AuthController', 'activation'],
+    '/recover'       => ['AuthController', 'recover'],
+    '/chk_email'     => ['AuthController', 'changeEmail'],
+    '/down_file'     => ['MediaController', 'downloadFile'],
+    '/down_voice'    => ['MediaController', 'downloadVoice'],
+    '/fotoup'        => ['MediaController', 'uploadAvatar'],
+    '/save_voice'    => ['MediaController', 'saveVoice'],
+    '/admin'         => ['AdminController', 'index'],      // fase 6
+];
+```
+
+Se acaban las 43 `RewriteRule` a mano y los conflictos de regex.
+El cliente JS **no cambia ni una línea**: sigue llamando a `/server` con el mismo protocolo.
 
 ---
 
-## 4. Cómo migrar sin romper nada
+## 2. De dónde viene cada cosa
 
-Dos pasos deliberadamente **separados**. Hacerlos a la vez es la forma más fiable
-de no saber qué falló.
-
-### Paso A — Reorganización mecánica (sin tocar la lógica)
-
-1. Crear la estructura nueva.
-2. Mover archivos y **reescribir las 253 referencias** a rutas (script automático + revisión).
-3. Un solo `public/index.php` que despacha a los controladores actuales.
-4. Eliminar las 43 reglas del `.htaccess` sustituyéndolas por el router.
-5. Comprobar: cada pantalla y cada acción responden igual que antes.
-
-**Riesgo:** bajo. No cambia ni una línea de lógica de negocio.
-**Verificable:** sí, con una lista de comprobación de todas las acciones.
-
-### Paso B — Refactor del código dentro de la estructura nueva
-
-1. Extraer `server.php` a los módulos.
-2. SQL preparado, CSRF, validación.
-3. Tests.
-
-Aquí se aplica el patrón *strangler*: los módulos nuevos van sustituyendo
-funciones del monolito una por una, y lo que falte se atiende desde un
-`LegacyBridge` hasta que no quede nada.
+| Hoy | Después | Se toca la lógica? |
+|---|---|---|
+| `index.php`, `home.php` | `index.php` + `controllers/HomeController.php` | No |
+| `admin.php` | `controllers/AdminController.php` (fase 6) | No |
+| `install.php` | `install/index.php` + `InstallController` | No |
+| `downfile.php`, `downvoice.php`, `service.php`, `upload.php`, `file.php` | `controllers/MediaController.php` + `modules/media.php` | Solo se unifican |
+| `xc_clases/server.php` | `GatewayController` → reparte a `modules/*` | **Sí, pero por partes** |
+| `xc_clases/resize.php` | `lib/Image.php` | No |
+| `xc_clases/smtp/` | `lib/Mailer/` | No |
+| `xc_include/config.php` | `app/config/config.php` | No |
+| `xc_include/settings.php` | `app/config/settings.php` | No |
+| `xc_include/ip.php` + `GeoIP.dat` | `lib/GeoIP.php` + `assets/geoip/GeoIP.dat` | No |
+| `xc_include/func.inc.php` | `app/bootstrap.php` + `lib/` | Mínimo |
+| `xc_signup/*.php` | `controllers/AuthController.php` + `modules/auth.php` | No |
+| `xc_static/*` + `xc_web/*` | `assets/*` | No (solo rutas) |
+| `xc_uploads/*` | `uploads/*` | No |
+| `xc_error/*.log` | `storage/logs/` | No |
+| `xc_install/data/*.sql` | `install/schema.sql` | No |
+| 43 reglas `.htaccess` | `app/routes.php` | — |
 
 ---
 
-## 5. Decisiones que hay que tomar
+## 3. Lo que se queda exactamente igual (importante)
 
-### 5.1 Dónde vive el código (docroot)
+Esto **no se reescribe**, solo cambia de archivo. La lógica es la misma línea por línea:
 
-Hay tres formas de tener `public/` como única carpeta expuesta:
+### Sistema de rangos — `user_group` (1 a 16)
+```
+1 Registrado · 2 Nivel 1 · 3 Nivel 2 · 4 Estrella · 5 Prince · 6 Princess
+7 Destacado · 8 Chico VIP · 9 Chica VIP · 10 Reina · 11 Asistente
+12 Operador · 13 Supervisor · 14 Sub-Admin · 15 Admin · 16 Webmaster
+```
+Se mueve a `modules/ranks.php`. Los IDs no cambian: hay usuarios y código que dependen de ellos.
 
-| Opción | Cómo | Ventaja | Inconveniente |
-|---|---|---|---|
-| **A. Virtual host** | `DocumentRoot .../public` | Correcto y limpio | Hay que configurar Apache una vez |
-| **B. `.htaccess` raíz** | Todo redirige a `public/` | Funciona en XAMPP sin tocar nada | El código sigue técnicamente accesible |
-| **C. Sin `public/`** | Mantener raíz como docroot | Cero configuración | Pierdes la mitad del beneficio |
+### Privilegios — `user_priv` (bitmask)
+```
+1 = ver IP       2 = kick        4 = ban         8 = ver mensajes
+16 = silenciar   128 = inmune   255 = administrador
+```
+Mismo bitmask, mismas comprobaciones (`if (($priv & 2) != 2)`).
 
-Mi recomendación: **A** para el proyecto real, con **B** como red de seguridad
-para quien clone el repo y lo abra en XAMPP sin configurar nada.
+### Estrellas — `user_start`
+Sistema de puntuación visual del usuario. Intacto.
 
-### 5.2 Idioma de los nombres
+### Todo lo demás del chat
+Salas públicas y privados · mensajes y historial · amigos y solicitudes ·
+bloqueos · archivos y avatares · notas de voz · YouTube · banners · ranking ·
+kick/ban/mute · palabras prohibidas · país por GeoIP · temas · contador de visitas.
 
-Hoy está mezclado: `xc_clases/server.php` tiene funciones `signup`, `message`,
-`enviar_mensaje`, `del_foto`, `viewban`. La propuesta es **inglés para código y
-rutas** (`Modules/Chat/MessageService.php`) y **español solo en lo que ve el
-usuario** (textos de la interfaz, mensajes de error). Es lo estándar y evita
-que medio proyecto hable un idioma y medio otro.
-
-### 5.3 Nombres de tablas
-
-`users`, `cmds`, `mess`, `bwords`, `blokings`, `visitas`, `admins`… Renombrarlas
-(`messages`, `blocked_users`, `visits`, `banned_words`) es coherente, pero
-implica tocar las 148 consultas del monolito **a la vez** que la estructura.
-
-Recomendación: **dejar las tablas como están en el Paso A**, y renombrarlas
-dentro del Paso B, cuando el código que las usa ya esté troceado por módulos.
-Así cada renombrado se puede probar por separado.
-
-### 5.4 Qué pasa con el panel de administración
-
-Se construye al final (como pediste) sobre `app/Modules/Admin/`, con las mismas
-piezas que el resto. Mientras tanto, las 28 rutas del `.htaccess` que apuntan a
-`xc_PnHjZR_admin/` simplemente no existirán — hoy ya dan 404.
+**Regla que aplicaré en todo el proceso:** si una función del chat deja de
+comportarse exactamente igual, es un bug. No hay "mejoras" de comportamiento no
+pedidas dentro del sistema de rangos.
 
 ---
 
-## 6. Qué se gana, en concreto
+## 4. Cómo se hace (4 pasos, cada uno verificable)
+
+### Paso 1 — Esqueleto y router *(sin mover nada todavía)*
+- Crear `app/`, `assets/`, `uploads/`, `install/`, `storage/`, `docs/`.
+- `index.php` + `routes.php` + `bootstrap.php` + autoload.
+- **Prueba:** la página principal responde igual que ahora. Nada más se ha tocado.
+
+### Paso 2 — Mover archivos y reescribir rutas
+- Mover las 8 carpetas y los 4 `.php` de la raíz (script + revisión manual).
+- Reescribir las **253 referencias** a rutas.
+- Fusionar `xc_static` + `xc_web` en `assets/` (resolviendo los 2 nombres que chocan: `css/style.css` y `js/main.js`).
+- **Prueba:** recorrido completo de todas las pantallas y las 46 acciones del chat.
+
+### Paso 3 — Trocear `server.php` por módulos
+- `ranks.php` primero, con sus pruebas (es lo más sensible).
+- Después `chat`, `contacts`, `presence`, `media`, `moderation`.
+- El `GatewayController` mantiene el mismo protocolo `data=act=...` → el cliente no se entera.
+- **Prueba:** cada acción responde con el mismo formato que antes.
+
+### Paso 4 — Mejoras sobre la estructura nueva
+- SQL preparado, CSRF, validación, una sola conexión.
+- **Aquí, y solo aquí**, los cambios de comportamiento que ya acordamos.
+
+---
+
+## 5. Qué se gana
 
 | Antes | Después |
 |---|---|
-| 8 carpetas con prefijo `xc_` | 0 prefijos |
-| 4 `.php` sueltos en la raíz | 1 (`public/index.php`) |
-| 43 reglas de rewrite a mano | 1 router con rutas nombradas |
-| 1 archivo de 1.448 líneas | 7 módulos con responsabilidad única |
-| Logs y config accesibles por web | Fuera del docroot, imposible por diseño |
-| 21 MB de assets duplicados | 1 pipeline (Vite), versiones fijadas |
-| Instalación manual en XAMPP | `docker compose up` |
-| Sin tests | Suite ejecutable |
+| 8 carpetas con prefijo `xc_` | 6 carpetas sin prefijo |
+| 4 `.php` sueltos en la raíz | 1 (`index.php`) |
+| 43 reglas de rewrite | 1 archivo de rutas |
+| 1 archivo de 1.448 líneas con 60 métodos | 6 controladores + 8 módulos |
+| 2 conexiones a la base de datos a la vez | 1 |
+| Logs y config expuestos por URL | Bloqueados + fuera de la vista |
+| 21 MB de assets duplicados | 1 carpeta `assets/` |
+| Sin estructura clara | Rutas, controladores, módulos, librería: sabes dónde va cada cosa |
 
 ---
 
-## 7. Orden de trabajo propuesto
+## 6. Nota honesta sobre lo que NO resuelve esto
 
-```
-0. Fase 0 — Seguridad y PHP 8                        ✅ hecha
-1. Reorganización de estructura (esta propuesta)      ← siguiente
-2. Base de datos: utf8mb4, InnoDB, índices, migraciones
-3. Refactor de código por módulos + SQL preparado + CSRF
-4. Long-polling optimizado
-5. Rediseño de UI
-6. Panel de administración
-7. Docker, CI, tests, documentación
-```
+Reorganizar carpetas **no arregla la seguridad por sí solo**. El SQL injection
+sigue ahí hasta el Paso 4. Lo que consigue la estructura es que, cuando llegue
+ese momento, cada arreglo quede aislado en su módulo en vez de en un archivo de
+1.448 líneas donde todo se rompe junto.
 
-Las fases 2, 3 y 4 se benefician enormemente de tener ya la estructura nueva:
-cada cambio queda aislado en su módulo en vez de en un archivo de 1.448 líneas.
+Orden realista: **estructura → base de datos → SQL preparado → polling → UI → admin**.

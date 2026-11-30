@@ -6,7 +6,7 @@ Estado del proyecto y hoja de ruta acordada: **evolución por fases** (sin reesc
 | Fase | Contenido | Estado |
 |---|---|---|
 | **0** | Seguridad y compatibilidad PHP 8 | ✅ **completada** — ver [`FASE-0-SEGURIDAD.md`](FASE-0-SEGURIDAD.md) |
-| **1** | **Reorganización de estructura y nombres** | 📋 propuesta — ver [`ESTRUCTURA-PROPUESTA.md`](ESTRUCTURA-PROPUESTA.md) |
+| **1** | **Reorganización de estructura (sin Composer, 6 carpetas)** | 📋 propuesta — ver [`ESTRUCTURA-PROPUESTA.md`](ESTRUCTURA-PROPUESTA.md) |
 | 2 | Base de datos: utf8mb4, InnoDB, índices, migraciones | ⏳ |
 | 3 | Refactor por módulos + SQL preparado + CSRF | ⏳ |
 | 4 | Long-polling optimizado | ⏳ |
@@ -144,13 +144,19 @@ estructura, los módulos y el sistema de diseño ya estén asentados.
 
 ---
 
+## Reglas del proyecto
+
+1. **Sin Composer.** Autoload propio y dependencias dentro del repo.
+2. **Pocas carpetas.** 6 carpetas planas, máximo dos niveles de anidado.
+3. **El sistema del chat no cambia de comportamiento.** Rangos, privilegios,
+   estrellas, salas, amigos, moderación: se mueven de sitio, no se reescriben.
+   Si algo deja de comportarse igual, es un bug.
+4. **En desarrollo local, sin producción.** Sin usuarios ni datos que preservar.
+
 ## Decisiones pendientes
 
-1. **Docroot**: ¿virtual host apuntando a `public/` (recomendado) o `.htaccess`
-   con redirección para que funcione en XAMPP sin configurar? Ver
-   [`ESTRUCTURA-PROPUESTA.md`](ESTRUCTURA-PROPUESTA.md), punto 5.1.
-2. **Idioma de los nombres**: inglés para código y rutas, español para la
-   interfaz. Confirmar.
-3. **Tablas**: ¿se renombran en el mismo paso que la estructura o después?
-   Recomendación: después.
-4. **Servidor de producción**: ¿Apache + PHP-FPM? ¿Hay posibilidad de Redis?
+1. **DocumentRoot**: ¿lo dejas apuntando a la raíz del proyecto (funciona en
+   XAMPP sin tocar nada) o configuras un virtual host? Con el `index.php` único
+   en la raíz, la opción sencilla ya funciona.
+2. **Nombres de las tablas**: se quedan como están (`user_group`, `user_priv`,
+   `cmds`…). Renombrarlas rompería el sistema de rangos sin ganar nada.
