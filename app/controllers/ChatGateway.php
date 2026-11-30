@@ -58,6 +58,14 @@ const ACCIONES_CON_CSRF = [
 
 /**
  * handle() — punto de entrada del chat (antiguo server.php).
+ *
+ * Ojo al depurar un 503: ese código NO lo genera el gateway. Lo emiten
+ * app/lib/Database.php (cuando no puede conectar con MySQL) y index.php
+ * (cuando no encuentra el controlador). Los dos escriben el motivo en
+ * storage/logs/php-error.log, así que si /gateway devuelve 503, ese log es
+ * el primer sitio donde mirar. Aquí se deja constancia de que la petición
+ * sí llegó, para poder distinguir "la conexión falló" de "no se enrutó".
+ *
  * El protocolo con el cliente no cambia: POST data=act=...&...
  *
  * Con display_errors a 0 (ver app/lib/Security.php), cualquier excepción
