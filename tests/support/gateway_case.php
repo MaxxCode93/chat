@@ -170,26 +170,13 @@ if ($conSesion) {
     ];
 }
 
-// Se reproduce EXACTAMENTE lo que hace assets/js/ajax.js::cmd.send():
-//   d += k + '=' + w[k], unidos por '\r\n', y luego encodeURI(str).
-// encodeURI no escapa \r ni \n, así que el payload llega con saltos de
-// línea reales. Si esto se cambia, el arnés deja de probar el caso real.
+// El cliente actual codifica cada par por separado (codec 2), antes de
+// unirlos con '&'. El protocolo anterior también se prueba en el test HTTP.
 $lineas = [];
-
 foreach (array_merge(['act' => $act], $extra) as $k => $v) {
-    $lineas[] = $k . '=' . $v;
+    $lineas[] = rawurlencode((string) $k) . '=' . rawurlencode((string) $v);
 }
-
-// El cliente mete todos los pares del comando en UNA línea unidos por '&'.
 $payload = implode('&', $lineas);
-
-// encodeURI equivalente: escapa todo lo que encodeURI escapa, y deja
-// intactos los caracteres que también deja intactos.
-$payload = preg_replace_callback(
-    '#[^A-Za-z0-9\-_.!~*\'();/?:@&=+$,%\#]#',
-    static fn (array $m): string => '%' . strtoupper(bin2hex($m[0])),
-    $payload
-);
 
 // OJO: aquí NO se reinicia $_SESSION. La línea de arriba ya la pobló si el
 // caso pedía sesión; vaciarla dejaba a todos los casos "con sesión"
@@ -207,6 +194,7 @@ $_POST = [
     'svr' => 1,
     'sess' => 'testsess',
     'csrf' => $csrf,
+    'codec' => 2,
 ];
 
 // __longpoll activa la espera con un tope corto, para probarla sin que el

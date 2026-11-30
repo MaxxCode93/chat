@@ -47,6 +47,7 @@ function admin_ejecutar(array $opciones): array
     $priv   = (int) ($opciones['priv'] ?? 255);
 
     $post = var_export($opciones['post'] ?? [], true);
+    $metodoV = var_export($metodo, true);
     $rutaV = var_export($ruta, true);
     $rootV = var_export($root, true);
     $outV  = var_export($out, true);
@@ -56,7 +57,7 @@ function admin_ejecutar(array $opciones): array
 \$root = $rootV;
 \$_SERVER['REMOTE_ADDR']='127.0.0.1';
 \$_SERVER['HTTP_USER_AGENT']='CyberOneTest/1.0';
-\$_SERVER['REQUEST_METHOD']=$metodo;
+\$_SERVER['REQUEST_METHOD']=$metodoV;
 \$_SERVER['SCRIPT_NAME']='/chat_new/index.php';
 \$_SERVER['HTTP_HOST']='localhost';
 \$_SERVER['SERVER_NAME']='localhost';
@@ -74,15 +75,25 @@ if (array_key_exists('__csrf', \$post)) {
     unset(\$post['__csrf']);
 }
 \$_POST = \$post;
+// Las acciones POST terminan con exit() tras redirigir. Registrar el
+// resultado al apagar permite inspeccionar también esas consultas.
+\$fatal = null;
+register_shutdown_function(static function () use (&\$fatal): void {
+    \$html = '';
+    while (ob_get_level() > 0) { \$html = ob_get_clean() . \$html; }
+    \$last = error_get_last();
+    if (\$fatal === null && \$last && in_array(\$last['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        \$fatal = \$last['message'];
+    }
+    file_put_contents($outV, json_encode([
+        'html' => \$html,
+        'sql'  => array_values(array_unique(FakeMysqli::\$log)),
+        'fatal'=> \$fatal,
+    ]));
+});
 ob_start();
 require \$root.'/app/controllers/Admin.php';
 try { index($rutaV); } catch (Throwable \$e) { \$fatal = get_class(\$e).': '.\$e->getMessage(); }
-\$html = ob_get_clean();
-file_put_contents($outV, json_encode([
-    'html' => \$html,
-    'sql'  => array_values(array_unique(FakeMysqli::\$log)),
-    'fatal'=> \$fatal ?? null,
-]));
 PHP;
 
     file_put_contents($script, $codigo);

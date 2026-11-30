@@ -28,6 +28,10 @@ function index(): void
         exit;
     }
 
+    // El token de la portada necesita una sesión con cookie. Iniciarla ANTES
+    // de renderizar evita perder la cookie cuando output_buffering está a 0.
+    xc_csrf_token();
+
     // Chat
     xc_view('home');
 }

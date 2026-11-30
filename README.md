@@ -47,11 +47,30 @@ $database = 'chat';
 
 ### 3. Instalar
 
-Abre `http://localhost/tu-carpeta/instalar` y sigue el asistente. Al terminar:
+Crea primero en MySQL o phpMyAdmin una **base de datos vacía** y apunta la
+configuración a ella. Si ya existe `config.local.php`, el asistente lo usará
+sin modificarlo; también admite las variables de entorno anteriores. Si no hay
+configuración, podrás introducirla en el asistente.
 
-- se crea `storage/INSTALL_YES` y el instalador queda bloqueado,
-- se genera el esquema de base de datos desde `install/schema.sql`,
-- se crea el usuario administrador con contraseña hasheada.
+El repositorio incluye `storage/INSTALL_YES` para proteger instalaciones
+existentes. **Solo para una instalación nueva**, después de comprobar que no hay
+datos que conservar, elimina ese archivo localmente para desbloquear el
+asistente. No lo elimines en una instalación en uso.
+
+Abre `http://localhost/tu-carpeta/instalar` (no la carpeta `Install`) y elige
+el correo y la contraseña del usuario `admin` (entre 6 y 72 bytes). Al terminar:
+
+- se generan y comprueban las tablas desde `install/schema.sql`,
+- se crea el administrador con contraseña hasheada,
+- se crea `storage/INSTALL_YES` y el instalador vuelve a quedar bloqueado.
+
+El asistente rechaza bases con tablas o vistas y **nunca las borra**. Si falla
+la importación, pueden quedar tablas parciales: revisa el error y usa una base
+vacía antes de reintentar. No importes el SQL directamente sin configurar el
+administrador: contiene marcadores que el asistente sustituye.
+
+En servidores públicos, limita el acceso al instalador mientras está
+desbloqueado. Borra `diagnostico.php` del servidor después de utilizarlo.
 
 ### 4. Comprobar
 
@@ -93,7 +112,7 @@ Detalle completo en [`docs/ESTRUCTURA.md`](docs/ESTRUCTURA.md).
 | `/descargar/audio/{f}` | Descargar nota de voz |
 | `/avatar/{src}/{thumb}` | Servir miniatura de avatar |
 | `POST /subir/avatar` · `/subir/archivo` · `/subir/audio` | Subidas |
-| `/panel/{seccion}` | Administración (en desarrollo) |
+| `/panel/{seccion}` | Administración |
 | `/instalar` | Asistente de instalación |
 
 ---
@@ -118,27 +137,44 @@ Las tablas de la base de datos mantienen sus nombres originales.
 ## Pruebas
 
 ```bash
-php tests/router_test.php          # 13 rutas
-php tests/portability_test.php     # 8 casos de subcarpeta
+php tests/router_test.php          # rutas
+php tests/portability_test.php     # subcarpetas
 php tests/dispatch_test.php        # lista blanca de acciones del gateway
 php tests/passwords_paths_test.php # hashing y path traversal
-php tests/js_syntax_test.php       # sintaxis JS, rutas y recursos (usa node --check)
-php tests/htaccess_test.php        # portabilidad de Apache (sin rutas absolutas)
-php tests/schema_test.php          # invariantes del esquema y deriva código/SQL
-php tests/gateway_test.php         # ejecuta el gateway con mysqli simulado (38 casos)
+php tests/js_syntax_test.php       # sintaxis JS (usa node --check)
+php tests/htaccess_test.php        # comprobación estática de reglas y rutas
+php tests/schema_test.php          # invariantes del esquema
+php tests/gateway_test.php         # gateway con mysqli simulado
+php tests/admin_test.php           # permisos y acciones del panel
+php tests/auth_network_test.php    # IP, GeoIP opcional y comandos
+php tests/installer_test.php       # pruebas locales del instalador
+node tests/ajax_protocol_test.js   # serialización del cliente
 ```
+
+Para probar la instalación y el chat con MySQL real, define
+`XC_INSTALL_TEST_HOST`, `XC_INSTALL_TEST_USER` y `XC_INSTALL_TEST_PASS` para
+una **cuenta de pruebas** con permiso de crear y eliminar bases, y ejecuta:
+
+```bash
+php tests/installer_test.php
+python3 tests/install_e2e_test.py
+```
+
+Las pruebas crean y eliminan únicamente sus propias bases de nombre aleatorio;
+no utilizan la base configurada para el sitio. La prueba HTTP necesita PHP CLI
+con `mysqli` y Python 3, y admite `XC_PHP_BIN` si `php` no está en el PATH.
 
 ---
 
-## Si las rutas dan 404 en XAMPP
+## Si las rutas dan 404 en Apache
 
-El síntoma es un `POST /chat_new/gateway 404 (Not Found)` en la consola al
-cargar el chat. Significa que Apache no está aplicando el `.htaccess`.
+Un `POST /chat_new/gateway 404 (Not Found)` puede indicar que Apache no está
+aplicando el `.htaccess`. Comprueba `AllowOverride` y `mod_rewrite` en la
+configuración de tu servidor. En USBWebserver, utiliza su configuración de
+Apache y su propio `DocumentRoot`; no son necesariamente los de XAMPP.
 
-**Causa 1 — `AllowOverride` en `None`** (lo más habitual en XAMPP).
-
-Edita `C:/xampp/apache/conf/httpd.conf`, busca el bloque de tu `DocumentRoot`
-y cámbialo:
+Por ejemplo, **solo para XAMPP**, edita `C:/xampp/apache/conf/httpd.conf`, busca
+el bloque de su `DocumentRoot` y, si es necesario, cámbialo:
 
 ```apache
 <Directory "C:/xampp/htdocs">
@@ -151,10 +187,9 @@ Reinicia Apache. Comprueba que `mod_rewrite` también está activo: en el mismo
 archivo debe haber una línea `LoadModule rewrite_module modules/mod_rewrite.so`
 sin `#` delante.
 
-**Causa 2 — el cliente no puede esperar.** No hace falta: `ajax.js` detecta el
-404 en `/gateway`, cambia a `index.php/gateway` y reintenta solo. Esa variante
-funciona sin reescritura gracias a `PATH_INFO`. Sólo verás un 404 en la consola
-del navegador la primera vez; después ya no.
+Como alternativa, `ajax.js` detecta un 404 en `/gateway`, cambia a
+`index.php/gateway` y reintenta. Esa variante depende de que el servidor acepte
+`PATH_INFO`.
 
 El `.htaccess` **no usa `RewriteBase` ni `ErrorDocument` con rutas absolutas**
 a propósito: ambos se resuelven contra el `DocumentRoot` y romperían la
@@ -169,10 +204,10 @@ portabilidad en subcarpeta. `php tests/htaccess_test.php` lo verifica.
 | 0 | Seguridad y compatibilidad PHP 8 | ✅ |
 | 1 | Estructura, rutas amigables, almacenamiento unificado | ✅ |
 | 2 | Base de datos: utf8mb4, InnoDB, índices, conexión única | ✅ |
-| 3 | Refactor por módulos + SQL preparado + CSRF | ⏳ |
-| 4 | Long-polling optimizado | ⏳ |
-| 5 | Rediseño de UI | ⏳ |
-| 6 | Panel de administración (nuevo) | ⏳ |
+| 3 | Refactor por módulos + SQL preparado + CSRF | ✅ |
+| 4 | Long-polling optimizado | ✅ |
+| 5 | Rediseño de UI | ✅ |
+| 6 | Panel de administración (nuevo) | ✅ |
 | 7 | Docker, CI | ⏳ |
 
 Hoja de ruta completa en [`docs/ROADMAP.md`](docs/ROADMAP.md).

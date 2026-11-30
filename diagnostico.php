@@ -5,9 +5,8 @@
 // | Sube este archivo a la raíz del proyecto (junto a index.php), ábrelo en el
 // | navegador y BÓRRALO cuando termines.
 // |
-// | Dice exactamente por qué el gateway devuelve 503, que casi siempre es una
-// | de dos cosas: MySQL no responde con esas credenciales, o `gateway` no está
-// | llegando al controlador.
+// | Comprueba conexión, tablas y enrutado. No puede identificar por sí sola
+// | todas las causas posibles de un HTTP 503: consulta también los logs.
 // +------------------------------------------------------------------------+
 
 header('Content-Type: text/html; charset=utf-8');
@@ -15,9 +14,9 @@ header('Content-Type: text/html; charset=utf-8');
 $raiz = __DIR__;
 $lineas = [];
 
-function linea(string $etiqueta, string $valor, bool $ok = null): void
+function linea(string $etiqueta, string $valor, ?bool $ok = null, bool $html = false): void
 {
-    $GLOBALS['lineas'][] = [$etiqueta, $valor, $ok];
+    $GLOBALS['lineas'][] = [$etiqueta, $valor, $ok, $html];
 }
 
 // --- Entorno --------------------------------------------------------------
@@ -48,6 +47,9 @@ linea('Base de datos', (string) $name);
 // --- Conexión -------------------------------------------------------------
 $errno = 0;
 $error = '';
+$conexionOk = false;
+$tablasFaltan = [];
+$tablasSinComprobar = [];
 
 if (!extension_loaded('mysqli')) {
     linea('Extensión mysqli', 'NO CARGADA — hay que habilitarla en php.ini', false);
@@ -62,20 +64,33 @@ if (!extension_loaded('mysqli')) {
         $error = mysqli_connect_error();
         linea('Conexión MySQL', "FALLA ($errno): $error", false);
     } else {
+        $conexionOk = true;
         linea('Conexión MySQL', 'OK', true);
 
+        // Usar el mismo charset de conexión que la aplicación. El charset por
+        // defecto de la base puede ser distinto del de cada tabla.
+        $charsetOk = $link->set_charset('utf8mb4');
         $charset = $link->get_charset();
-        linea('Charset', is_object($charset) ? (string) $charset->charset : '(no disponible)');
+        linea('Charset de conexión', is_object($charset) ? (string) $charset->charset : '(no disponible)', $charsetOk);
 
-        // ¿Están las tablas? Sin esquema, el gateway no puede arrancar.
+        // ¿Están las tablas? Una consulta fallida no significa que no existan.
         $tablas = ['users', 'cmds', 'config', 'system', 'messages'];
         foreach ($tablas as $t) {
             $q = @$link->query("SHOW TABLES LIKE '" . $link->real_escape_string($t) . "'");
-            $hay = $q && $q->num_rows > 0;
+            if (!$q) {
+                $tablasSinComprobar[] = $t;
+                linea("Tabla $t", 'NO SE PUDO COMPROBAR: ' . $link->error, false);
+                continue;
+            }
+            $hay = $q->num_rows > 0;
+            if (!$hay) {
+                $tablasFaltan[] = $t;
+            }
             linea("Tabla $t", $hay ? 'existe' : 'NO EXISTE', $hay);
+            $q->free();
         }
 
-        // ¿Se puede escribir en la base? El gateway insertará en cmds.
+        // Consulta de lectura: no modifica ni prueba la escritura de la base.
         $q = @$link->query('SELECT COUNT(*) FROM users');
         if ($q) {
             $fila = $q->fetch_row();
@@ -114,6 +129,8 @@ $gw = $raiz . '/app/controllers/ChatGateway.php';
 linea('ChatGateway.php', is_file($gw) ? 'presente' : 'NO EXISTE', is_file($gw));
 
 // --- Escritura en storage -------------------------------------------------
+$marcador = is_file($raiz . '/storage/INSTALL_YES');
+linea('Marcador INSTALL_YES', $marcador ? 'presente (instalador bloqueado)' : 'ausente');
 $logs = $raiz . '/storage/logs';
 linea('storage/logs escribible', is_writable($logs) ? 'sí' : 'NO', is_writable($logs));
 
@@ -125,7 +142,7 @@ if (is_file($logFile)) {
     if ($cola) {
         $ultimas = array_slice($cola, -8);
         linea('Últimas líneas del log', '<pre style="white-space:pre-wrap;font-size:12px;text-align:left">'
-            . htmlspecialchars(implode('', $ultimas), ENT_QUOTES, 'UTF-8') . '</pre>');
+            . htmlspecialchars(implode('', $ultimas), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</pre>', null, true);
     }
 } else {
     linea('php-error.log', 'no existe todavía');
@@ -165,11 +182,11 @@ if (is_file($logFile)) {
   <p class="sub">CyberOne — por qué <code>/gateway</code> devuelve 503</p>
 
   <table>
-    <?php foreach ($lineas as [$etiqueta, $valor, $ok]): ?>
+    <?php foreach ($lineas as [$etiqueta, $valor, $ok, $html]): ?>
       <tr>
-        <td><?= htmlspecialchars($etiqueta, ENT_QUOTES, 'UTF-8') ?></td>
+        <td><?= htmlspecialchars($etiqueta, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></td>
         <td class="<?= $ok === true ? 'ok' : ($ok === false ? 'mal' : '') ?>">
-          <?= $valor /* ya escapado o HTML propio */ ?>
+          <?= $html ? $valor : htmlspecialchars($valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
         </td>
       </tr>
     <?php endforeach; ?>
@@ -184,20 +201,33 @@ if (is_file($logFile)) {
         <code>config.local.php</code> tiene otra cosa, corrígela.
       <?php elseif ($errno === 1049): ?>
         La base de datos <code><?= htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8') ?></code>
-        no existe. Créala e importa <code>install/schema.sql</code>.
+        no existe. Créala vacía y ejecuta el asistente <code>/instalar</code>.
       <?php elseif ($errno === 2002): ?>
         MySQL no está escuchando en <code><?= htmlspecialchars((string) $host, ENT_QUOTES, 'UTF-8') ?></code>.
-        Arranca MySQL desde el panel de XAMPP.
+        Arranca el servicio MySQL desde el panel de tu servidor local.
       <?php else: ?>
         Revisa usuario, contraseña, host y que el servicio MySQL esté arrancado.
       <?php endif; ?>
     </div>
-  <?php elseif ($errno === 0 && extension_loaded('mysqli') && $error === ''): ?>
+  <?php elseif ($conexionOk && $tablasFaltan !== []): ?>
+    <div class="aviso mal">
+      <strong>La conexión funciona, pero faltan tablas del chat:</strong>
+      <?= htmlspecialchars(implode(', ', $tablasFaltan), ENT_QUOTES, 'UTF-8') ?>.
+      Para una instalación nueva usa <code>/instalar</code> con una base vacía.
+      <?php if ($marcador): ?>
+        El instalador está bloqueado por <code>storage/INSTALL_YES</code>;
+        elimínalo solo si es una instalación nueva y no hay datos que conservar.
+      <?php endif; ?>
+      La ausencia de tablas impide el funcionamiento normal, pero esta sonda
+      no puede determinar por sí sola el origen de un HTTP 503.
+    </div>
+  <?php elseif ($conexionOk && $tablasSinComprobar !== []): ?>
+    <div class="aviso mal">La conexión funciona, pero no se pudieron comprobar todas las tablas. Revisa los errores y permisos de MySQL.</div>
+  <?php elseif ($conexionOk): ?>
     <div class="aviso">
-      La base de datos responde. Si aun así <code>/gateway</code> da 503, el
-      problema está en el enrutado: mira que <code>.htaccess</code> exista,
-      que <code>AllowOverride All</code> esté puesto en Apache y que
-      <code>mod_rewrite</code> esté activo.
+      La base responde y existen las tablas principales. Esta sonda no puede
+      determinar por sí sola el origen de un HTTP 503: revisa los registros de
+      PHP y Apache y, si procede, el enrutado y <code>mod_rewrite</code>.
     </div>
   <?php endif; ?>
 

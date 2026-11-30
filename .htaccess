@@ -24,13 +24,14 @@ Options -Indexes +FollowSymLinks
     # Nada de storage/ excepto storage/public/. Un almacenamiento que se
     # pueda leer desde el navegador es un fallo de seguridad, así que aquí
     # se corta en el servidor, no sólo en PHP.
-    RewriteRule ^storage/(?!public/).* - [F,L]
+    RewriteRule ^storage/(?!public/).* - [F,L,NC]
 
-    # El código fuente del instalador no se sirve nunca
-    RewriteRule ^install/(schema\.sql|css/|js/) - [F,L]
+    # El esquema no se sirve; CSS y JS del instalador sí son públicos.
+    # NC también protege las variantes de mayúsculas en Windows.
+    RewriteRule ^install/schema\.sql$ - [F,L,NC]
 
     # Las plantillas y el código de la aplicación no se sirven directamente
-    RewriteRule ^app/ - [F,L]
+    RewriteRule ^app/ - [F,L,NC]
 
     # --- No reescribir peticiones reales ni directorios ----------------
     RewriteCond %{REQUEST_FILENAME} -f [OR]
@@ -50,7 +51,7 @@ Options -Indexes +FollowSymLinks
 # ---------------------------------------------------------------------------
 # Protección de archivos sensibles (relativo al directorio, no al raíz)
 # ---------------------------------------------------------------------------
-<FilesMatch "\.(local\.php|log|dat|sql|md|ini|bak|old|sh|lock|dist)$">
+<FilesMatch "(?i)\.(local\.php|log|dat|sql|md|ini|bak|old|sh|lock|dist)$">
     Require all denied
 </FilesMatch>
 

@@ -150,13 +150,15 @@ var cmd = {
             var w = this.comando['cm'+i];
             if (w != null) {
                 var d = '';
+                // Cada valor se codifica por separado: &, +, =, % o saltos
+                // dentro de una contraseña/mensaje no son separadores.
                 for (var k in w)
-                d += ((d == '') ? '' : '&') + k + '=' + w[k];
+                d += ((d == '') ? '' : '&') + encodeURIComponent(k) + '=' + encodeURIComponent(w[k]);
                 str += ((str == '') ? '' : '\r\n') + d;
             }
         }
         cliente.out = true;
-        return this.proccess(encodeURI(str));         
+        return this.proccess(str);
     },
 
     proccess: function(w) {
@@ -164,7 +166,7 @@ var cmd = {
         /* Si no hay nada que enviar, se pide long-polling: el servidor
            mantiene la petición abierta hasta que haya novedades o agote la
            espera. Así se dejan de hacer peticiones que sólo reciben "nada". */
-        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf(),lp:(data===''?1:0)});
+        return ajax.submit({sess:sess,svr:cliente.server,data:data,mx:this.mx,csrf:token_csrf(),lp:(data===''?1:0),codec:2});
     },
 
     refresh: function(w) {

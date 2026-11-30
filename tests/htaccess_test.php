@@ -114,7 +114,7 @@ echo "\nRutas\n";
 $front = (string) file_get_contents($root . '/index.php');
 
 // Todas las rutas de controlador apuntan a archivos que existen
-preg_match_all("#'(GET|POST)\s+(/[^']*)'\s*=>\s*\['(\w+)',\s*'(\w+)'\]#", $front, $m, PREG_SET_ORDER);
+preg_match_all("#'(GET|POST)\s+(/[^']*)'\s*=>\s*\['(\w+)',\s*'([^']+)'\]#", $front, $m, PREG_SET_ORDER);
 
 $missing = [];
 foreach ($m as $route) {
@@ -131,6 +131,26 @@ check(
     str_contains($front, "'POST /gateway'"),
     'existe la ruta POST /gateway',
     'es la que llama ajax.js al arrancar'
+);
+check(
+    str_contains($front, var_export('Server\\handle', true)),
+    'el gateway despacha a Server\\handle (namespace real)'
+);
+check(
+    str_contains($front, "'POST /panel'") && str_contains($front, "'POST /panel/{any}'"),
+    'el panel acepta POST en el resumen y en las secciones'
+);
+$home = (string) file_get_contents($root . '/app/controllers/Home.php');
+$csrfPos = strpos($home, 'xc_csrf_token();');
+$viewPos = strpos($home, "xc_view('home');");
+check(
+    $csrfPos !== false && $viewPos !== false && $csrfPos < $viewPos,
+    'la sesión CSRF se inicia antes de renderizar la portada'
+);
+$homeView = (string) file_get_contents($root . '/app/views/home.php');
+check(
+    str_contains($homeView, "xc_asset('js/ajax.js')"),
+    'ajax.js incluye versión para no conservar el protocolo anterior en caché'
 );
 
 echo "\n" . str_repeat('=', 62) . "\n";
