@@ -328,7 +328,7 @@ footer .footer {
 }
 
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	.navbar-nav .open .dropdown-menu:not(.dropup-m) {
 		position: fixed;
 		top:57px;
@@ -467,7 +467,7 @@ footer .footer {
 	margin-left: 2px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	.footer-start {
 	    width: 100% !important;
 	}
@@ -850,7 +850,7 @@ div.user > div > nick {
 }
 
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	.user-list {
 		height: calc(100% - 132px);
 		left: calc(100% - 57px);
@@ -1544,7 +1544,7 @@ li[zone] > img {
 	position:relative;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	#float-mnu {
 		display: none;
 	}

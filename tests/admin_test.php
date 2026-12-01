@@ -134,13 +134,16 @@ if (!$hayHijos) {
     [$h] = admin_ejecutar(['priv' => 255]);
     check(!str_contains($h, 'no tiene permisos'), 'user_priv=255 entra');
     check(str_contains($h, 'Panel de administración'), 'el panel se renderiza');
+    check(str_contains($h, 'aria-current="page">Resumen</a>'), 'Resumen marca la sección activa');
 
     // --- Secciones ----------------------------------------------------------
     [$h] = admin_ejecutar(['ruta' => 'usuarios', 'priv' => 255]);
     check(str_contains($h, 'Rango') && str_contains($h, 'Estrellas'), 'la sección usuarios se pinta');
+    check(str_contains($h, 'aria-current="page">Usuarios</a>') && substr_count($h, 'aria-current="page"') === 1, 'Usuarios marca sólo su propia sección');
 
     [$h] = admin_ejecutar(['ruta' => 'sistema', 'priv' => 255]);
     check(str_contains($h, 'site_name'), 'la sección sistema se pinta');
+    check(str_contains($h, 'aria-current="page">Sistema</a>') && substr_count($h, 'aria-current="page"') === 1, 'Sistema marca sólo su propia sección');
 
     // --- Acciones y CSRF ----------------------------------------------------
     $acciones = [

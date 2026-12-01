@@ -53,15 +53,10 @@ check(
     'no resetea márgenes globales en pantalla (rompería main.css)'
 );
 
-// El tema no debe redefinir el layout: nada de display:flex sobre contenedores
-// estructurales de Bootstrap, ni anchos fijos en columnas.
-$prohibidos = ['col-md-', 'col-sm-', 'container-fluid', 'row'];
-$encontrados = [];
-foreach ($prohibidos as $p) {
-    if (str_contains($css, $p)) {
-        $encontrados[] = $p;
-    }
-}
+// No redefinir las clases de rejilla de Bootstrap ni sus columnas.
+// Buscar clases reales, no la cadena "row" dentro de ".arrow" (popover).
+preg_match_all('/\.(?:col-md-[\w-]*|col-sm-[\w-]*|container-fluid\b|row\b)/', $css, $rejilla);
+$encontrados = $rejilla[0] ?? [];
 check($encontrados === [], 'no toca las clases de rejilla de Bootstrap', implode(', ', $encontrados));
 
 check(
@@ -135,6 +130,85 @@ check(
     sprintf('%.1f:1', $ratioSoft)
 );
 
+// Comprobar ambas paletas reales, no sólo la primera coincidencia del CSS.
+function xc_tokens_hex(string $block): array
+{
+    preg_match_all('/(--x-[\w-]+):\s*(#[0-9a-f]{6})\s*;/i', $block, $matches, PREG_SET_ORDER);
+    $tokens = [];
+    foreach ($matches as $match) {
+        $tokens[$match[1]] = strtolower($match[2]);
+    }
+    return $tokens;
+}
+
+preg_match('/^:root\s*\{(.*?)^\}/ms', $css, $mLight);
+preg_match('/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)\s*\{(.*?)^  \}/ms', $css, $mAuto);
+$lightTokens = xc_tokens_hex($mLight[1] ?? '');
+$darkOverrides = xc_tokens_hex($bloqueOscuro);
+$autoOverrides = xc_tokens_hex($mAuto[1] ?? '');
+$palettes = [
+    'claro' => $lightTokens,
+    'oscuro' => array_merge($lightTokens, $darkOverrides),
+];
+
+check($lightTokens !== [] && $darkOverrides !== [], 'se extraen las dos paletas');
+check($autoOverrides === $darkOverrides, 'oscuro automático y explícito usan los mismos colores');
+
+foreach ($palettes as $name => $tokens) {
+    $required = [
+        '--x-bg', '--x-surface', '--x-surface-2', '--x-chat-bg', '--x-chat-hover',
+        '--x-text', '--x-text-soft', '--x-text-muted', '--x-brand', '--x-brand-soft',
+        '--x-action', '--x-action-hover', '--x-info-bg', '--x-info-text',
+        '--x-success', '--x-success-bg', '--x-warning', '--x-warning-bg',
+        '--x-danger', '--x-danger-bg', '--x-action-success', '--x-action-warning',
+        '--x-action-danger', '--x-action-info',
+    ];
+    for ($i = 1; $i <= 17; $i++) {
+        $required[] = '--x-rank-' . $i;
+    }
+    $missing = array_values(array_diff($required, array_keys($tokens)));
+    check($missing === [], "$name: están todos los colores necesarios", implode(', ', $missing));
+    if ($missing !== []) {
+        continue;
+    }
+
+    foreach (['--x-bg', '--x-surface', '--x-surface-2', '--x-chat-bg', '--x-chat-hover', '--x-info-bg'] as $background) {
+        foreach (['--x-text', '--x-text-soft', '--x-text-muted'] as $foreground) {
+            $r = xc_contraste($tokens[$foreground], $tokens[$background]);
+            check($r >= 4.5, "$name: $foreground sobre $background", sprintf('%.2f:1', $r));
+        }
+    }
+    foreach (['--x-surface', '--x-chat-bg', '--x-chat-hover', '--x-info-bg'] as $background) {
+        $r = xc_contraste($tokens['--x-brand'], $tokens[$background]);
+        check($r >= 4.5, "$name: enlaces sobre $background", sprintf('%.2f:1', $r));
+    }
+    foreach (['--x-action', '--x-action-hover', '--x-action-success', '--x-action-warning', '--x-action-danger', '--x-action-info'] as $button) {
+        $r = xc_contraste('#ffffff', $tokens[$button]);
+        check($r >= 4.5, "$name: texto blanco sobre $button", sprintf('%.2f:1', $r));
+    }
+    foreach (['info', 'success', 'warning', 'danger'] as $state) {
+        $ink = $state === 'info' ? '--x-info-text' : '--x-' . $state;
+        $r = xc_contraste($tokens[$ink], $tokens['--x-' . $state . '-bg']);
+        check($r >= 4.5, "$name: aviso $state", sprintf('%.2f:1', $r));
+    }
+    for ($i = 1; $i <= 17; $i++) {
+        $r = xc_contraste($tokens['--x-rank-' . $i], $tokens['--x-info-bg']);
+        check($r >= 4.5, "$name: rango $i sobre aviso", sprintf('%.2f:1', $r));
+    }
+}
+
+// La adaptación de mensajes calcula contra el mismo fondo y texto que el CSS.
+$messageColors = (string) file_get_contents("$root/assets/js/message-colors.js");
+foreach (['light' => 'claro', 'dark' => 'oscuro'] as $jsName => $paletteName) {
+    preg_match('/' . $jsName . ':\s*\{\s*background:\s*\'(#[0-9a-f]{6})\',\s*text:\s*\'(#[0-9a-f]{6})\'/i', $messageColors, $match);
+    check(
+        isset($match[2])
+            && strtolower($match[1]) === ($palettes[$paletteName]['--x-chat-hover'] ?? null)
+            && strtolower($match[2]) === ($palettes[$paletteName]['--x-text'] ?? null),
+        "$paletteName: el cálculo de colores coincide con el CSS"
+    );
+}
+
 // ---------------------------------------------------------------------------
 echo "\nCobertura de componentes\n";
 
@@ -142,6 +216,11 @@ echo "\nCobertura de componentes\n";
 $componentes = [
     '.navbar', '.dropdown-menu', '.panel', '.form-control', '.btn-primary',
     '.modal-content', '.table', '.user-list', '.msg', '.badge', '.label',
+    '.portada_top', '.header-start', '.footer-start', '#zone-boddy', '.app-item',
+    '.xc-message-text', '.xc-send', '.view-profile', '.topic2', '.stt16',
+    '.input-group-addon', '.notifications', '.mensajes', '.sol-amigos',
+    '.dropdown-user-opcion', '.modal-header', '.popover', '.jconfirm', '.cc-window',
+    '.alertify', '#ui_notifIt', '.notifit_confirm', '.notifit_prompt',
 ];
 
 foreach ($componentes as $c) {
@@ -188,6 +267,38 @@ check(
 check(
     str_contains($home, "localStorage.getItem('xc-theme')"),
     'el tema se aplica antes de pintar (sin destello blanco)'
+);
+
+foreach (['css/v4/main.css', 'css/v5/theme.css', 'js/message-colors.js', 'js/main.js', 'js/notifIt.js'] as $asset) {
+    check(str_contains($home, "xc_asset('$asset')"), "$asset invalida la caché al cambiar");
+}
+check(
+    !preg_match('/<div[^>]*class="[^"]*portada_top[^"]*"[^>]*style="[^"]*background/i', $home),
+    'la portada no impone un fondo claro inline'
+);
+check(
+    str_contains($home, 'class="btn xc-send"') && str_contains($home, 'aria-label="Enviar mensaje"'),
+    'el envío es un botón accesible con su acción original'
+);
+check(
+    substr_count($v4, '@media (max-width: 767px)') >= 4 && !str_contains($v4, '@media (max-width: 768px)'),
+    'el punto de corte móvil coincide con Bootstrap y el cliente'
+);
+
+$mainJs = (string) file_get_contents("$root/assets/js/main.js");
+check(
+    substr_count($mainJs, 'xc-message-text ') === 2
+        && str_contains($mainJs, 'XCMessageColors.attributes(format.substr(3, 7))'),
+    'los mensajes nuevos y agrupados adaptan el color sin modificar el formato enviado'
+);
+
+$admin = (string) file_get_contents("$root/app/controllers/Admin.php");
+check(
+    str_contains($admin, "localStorage.getItem('xc-theme')")
+        && str_contains($admin, 'id="xc-theme-toggle"')
+        && str_contains($admin, "xc_asset('css/v5/theme.css')")
+        && str_contains($admin, "xc_asset('js/theme.js')"),
+    'el panel conserva y permite cambiar el mismo tema con recursos versionados'
 );
 
 // ---------------------------------------------------------------------------

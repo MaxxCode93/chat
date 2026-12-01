@@ -588,7 +588,8 @@ if ($(window).width()<768) {
     $(document.body).mouseup(function(e) {
         var bt=(e.which<2)?0:1;
         var w=(e.target)?e.target:e.srcElement; 
-        if (w.id!='profile_view') {
+        // El clic derecho abre el perfil; no encolar su cierre en ese mismo evento.
+        if (w.id!='profile_view' && !(e.which === 3 && $(w).closest('.user-list div.user').length)) {
             var fn=0;
             $(w).parents().each(function() { 
                 if (this==$('#profile_view').get(0)) fn=1;
@@ -976,7 +977,7 @@ function online(id,nick,sexo,edad,avatar,grupo,star,status,ip,messages,priv,mudo
 	   var simbolo='';
 	}
     var animated = (is_enter!=null)?'animated bounceInLeft':'';
-    var usertab = '<div id="usr-'+id+'" class="user '+animated+'" oncontextmenu="profile(this);" data="'+j+'" user-id="'+id+'" user-nick="'+nick+'" user-grupo="'+grupo+'" user-avatar="'+avatar+'" user-amigos="'+amigos+'"><div><img src="'+thumb+'"  class="img-circle" width="42" height="40"></div><div><nick class="stt'+grupo+'">'+simbolo+nick+'</nick><small><span class="status-'+status+'"></span> '+sex+age+'</small>, <label class="stt'+grupo+'">'+groups[grupo]+'</label></div><div class="pull-right"><deco class="stt'+grupo+'">'+stars_html(star,sexo)+'</deco><sex>'+icon+'</sex><br><label class="fl_'+cou(localice)+' pull-right" style="margin-top:5px;"></label></div></div>';
+    var usertab = '<div id="usr-'+id+'" class="user '+animated+'" oncontextmenu="profile(this); return false;" data="'+j+'" user-id="'+id+'" user-nick="'+nick+'" user-grupo="'+grupo+'" user-avatar="'+avatar+'" user-amigos="'+amigos+'"><div><img src="'+thumb+'"  class="img-circle" width="42" height="40"></div><div><nick class="stt'+grupo+'">'+simbolo+nick+'</nick><small><span class="status-'+status+'"></span> '+sex+age+'</small>, <label class="stt'+grupo+'">'+groups[grupo]+'</label></div><div class="pull-right"><deco class="stt'+grupo+'">'+stars_html(star,sexo)+'</deco><sex>'+icon+'</sex><br><label class="fl_'+cou(localice)+' pull-right" style="margin-top:5px;"></label></div></div>';
     var f = false;
     var stt=parseInt(grupo);
     $('.user-list .user').each(function(){
@@ -2144,7 +2145,9 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
 			if("Webmaster" != group_title && "Admin" != group_title && "Sub-Admin" != group_title && "Supervisor" != group_title && "Operador" != group_title && "Asistente" != group_title || 0 != to) 
 				var badge = "";
 			else var badge = '&nbsp;<span class="badge bg' + group + '">' + group_title + "</span>";
-			var ret = '<div class="app-item animated fadeIn" user="' + nick + '" time="' + $.now() + '"><div class="app-item-avatar"><a class="zoom" href="' + thumb2 + '"><img src="' + thumb + '" class="img-circle" width="44" height="42"></a></div><div class="app-item-msg"><nick class="stt' + group + '" onclick="mention(\'' + nick + "');\">" + nick + "</nick>" + badge + "<time>" + hora() + "</time><p>" + unique + ' <span class="' + cls.join(" ") + '" style="color:' + format.substr(3, 7) + ';">' + message + "</span></p></div></div>",
+			// El formato original se envia sin cambios; solo se adapta al pintarlo.
+			var colorAttributes = window.XCMessageColors ? window.XCMessageColors.attributes(format.substr(3, 7)) : '';
+			var ret = '<div class="app-item animated fadeIn" user="' + nick + '" time="' + $.now() + '"><div class="app-item-avatar"><a class="zoom" href="' + thumb2 + '"><img src="' + thumb + '" class="img-circle" width="44" height="42"></a></div><div class="app-item-msg"><nick class="stt' + group + '" onclick="mention(\'' + nick + "');\">" + nick + "</nick>" + badge + "<time>" + hora() + "</time><p>" + unique + ' <span class="xc-message-text ' + cls.join(" ") + '"' + colorAttributes + '>' + message + "</span></p></div></div>",
 				last = $('#zone-boddy div[zone-id="' + to + '"]').attr("last") || null;
 			if(null == last) $('#zone-boddy div[zone-id="' + to + '"]').attr({
 				last: nick
@@ -2154,7 +2157,7 @@ function write_msg(fr,to,tp,message,format,ap,thumb,info,bot) {
 			}), $('#zone-boddy div[zone-id="' + to + '"]').append(ret);
 			else {
 				var time = $('#zone-boddy div[zone-id="' + to + '"] div.app-item').last().attr("time");
-				parseInt(time) > $.now() - 6e4 ? $('#zone-boddy div[zone-id="' + to + '"] div.app-item-msg').last().append("<p>" + unique + ' <span class="' + cls.join(" ") + '" style="color:' + format.substr(3, 7) + ';">' + message + "</span></p>") : $('#zone-boddy div[zone-id="' + to + '"]').append(ret)
+				parseInt(time) > $.now() - 6e4 ? $('#zone-boddy div[zone-id="' + to + '"] div.app-item-msg').last().append("<p>" + unique + ' <span class="xc-message-text ' + cls.join(" ") + '"' + colorAttributes + '>' + message + "</span></p>") : $('#zone-boddy div[zone-id="' + to + '"]').append(ret)
 			}
 			break;
 			case 'del_thumb_us':
