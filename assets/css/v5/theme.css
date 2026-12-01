@@ -1046,6 +1046,10 @@ body .notifit_prompt_cancel:hover { background: var(--x-action-danger); filter: 
   box-shadow: var(--x-shadow);
 }
 
+/* Con movimiento reducido el plugin puede dejar el aviso transparente en el
+   DOM; no debe interceptar los clics sobre la sala después de descartarlo. */
+.cc-window.cc-invisible { pointer-events: none; }
+
 .input-group-addon {
   background: var(--x-surface-2);
   border-color: var(--x-border);

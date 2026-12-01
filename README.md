@@ -141,10 +141,25 @@ automático se sigue la preferencia del sistema; la selección se guarda en el
 navegador y también se aplica al panel de administración. El botón del panel
 permite cambiarla sin volver al chat.
 
+La portada de invitados muestra una instantánea de los datos de `start()`:
+cuentas registradas, usuarios marcados en línea, ranking por `user_mess` y
+staff conectado (`user_group >= 11`). El contador del ranking puede incluir
+transferencias de mensajes. No son datos en tiempo real: el botón «Actualizar»
+consulta de nuevo y, si falla, se conserva la última instantánea disponible.
+
 Los colores personalizados de los mensajes se conservan al enviarlos. Para
 pintarlos, el cliente aclara u oscurece sólo los que no tienen suficiente
 contraste con el fondo; el negro predeterminado usa el texto normal del tema.
 No se cambian los mensajes guardados ni el formato del protocolo.
+
+---
+
+## Limitaciones conocidas
+
+La activación por correo y la confirmación de recuperación tienen fallos
+preexistentes en la URL generada y en las consultas del servidor. El registro
+sin activación por correo está probado, pero el ciclo completo por correo
+necesita una reparación independiente.
 
 ---
 
@@ -163,7 +178,8 @@ php tests/admin_test.php           # permisos y acciones del panel
 php tests/auth_network_test.php    # IP, GeoIP opcional y comandos
 php tests/installer_test.php       # pruebas locales del instalador
 php tests/theme_test.php           # paletas, contraste y cobertura del tema
-node tests/ajax_protocol_test.js   # serialización del cliente
+php tests/landing_start_test.php   # datos reales y vacíos de la portada
+node tests/ajax_protocol_test.js   # serialización y cola del cliente
 node tests/message_colors_test.js  # contraste de colores personalizados
 ```
 
@@ -180,19 +196,26 @@ Las pruebas crean y eliminan únicamente sus propias bases de nombre aleatorio;
 no utilizan la base configurada para el sitio. La prueba HTTP necesita PHP CLI
 con `mysqli` y Python 3, y admite `XC_PHP_BIN` si `php` no está en el PATH.
 
-### Prueba opcional en navegador
+### Pruebas opcionales en navegador
 
-`tests/theme_browser_test.js` requiere Node.js, `playwright-core` y Chromium.
-Define `XC_UI_URL` (URL de la instalación terminada en `/`), `XC_UI_USER` y
-`XC_UI_PASS` para una **cuenta administradora de prueba**. Si Chromium no está
-en la ruta habitual de Playwright, indica su ejecutable con
-`XC_BROWSER_EXECUTABLE`. Ejecuta `node tests/theme_browser_test.js`.
+`tests/theme_browser_test.js` y `tests/login_browser_test.js` requieren Node.js,
+`playwright-core` y Chromium. Define `XC_UI_URL` (URL de la instalación
+terminada en `/`), `XC_UI_USER` y `XC_UI_PASS` para una **cuenta administradora
+de prueba**. Si Chromium no está en la ruta habitual de Playwright, indica su
+ejecutable con `XC_BROWSER_EXECUTABLE`.
 
-Esta prueba inicia sesión, envía mensajes públicos y abre el panel; úsala
-**sólo en una instalación de pruebas**, no en la sala de producción. Comprueba
-los tres modos, cambios del sistema, contraste, avisos, menús, perfil y tamaños
-de escritorio y móvil (con interacción táctil emulada). Estas dependencias son
-sólo para pruebas, no para el sitio.
+```bash
+node tests/theme_browser_test.js
+node tests/login_browser_test.js
+```
+
+Úsalas **sólo en una instalación de pruebas**, no en la sala de producción: la
+primera inicia sesión, envía mensajes públicos y abre el panel; la segunda crea
+un usuario persistente y requiere que el registro de prueba no exija activación
+por correo (`reg_mail=0`). Comprueban temas, portada, datos y estados de error,
+registro, acceso, salida, el error de recuperación para un correo inexistente,
+avisos y tamaños de escritorio y móvil (con interacción táctil emulada). Estas
+dependencias son sólo para pruebas, no para el sitio.
 
 ---
 

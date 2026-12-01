@@ -4,7 +4,7 @@
 <title class="site-name"></title>
 		<meta charset="utf-8">
 		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="title" content="Invitado - &Uacute;nete a nuestra comunidad" />
 		<meta name="description" content="Descubre, participa, y conoce amigos de todas partes! Somos CyberOne, nueva comunidad para tu disfrute, no esperes mas y &uacute;nete ya!" />
 		<meta name="keywords" content="CyberOne, Chat, Chat gratis" />
@@ -29,6 +29,7 @@
 		<!-- Capa de tema v5: se carga DESPUÉS de main.css y adapta colores,
 		     componentes y detalles de presentación para escritorio y móvil. -->
 		<link type="text/css" rel="stylesheet" href="<?= xc_asset('css/v5/theme.css') ?>" />
+		<link type="text/css" rel="stylesheet" href="<?= xc_asset('css/v5/login.css') ?>" />
         <link rel="stylesheet" type="text/css" href="<?= xc_url('assets/css/cookieconsent.min.css') ?>" /> 
         <link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/notifIt.css') ?>">
 		<style>
@@ -60,12 +61,12 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 </script>
 </head>
 
-	<body app-view="index">
+	<body app-view="index" class="xc-guest">
 	
 	<header>
 			<nav class="navbar navbar-default navbar-fixed-top" role="navigation">
 				<div id="mynavbar" class="container">
-					<a class="navbar-brand"><i class="icofont-speech-comments" style="color: white;"></i> <site class="site"></site></a>		
+					<a class="navbar-brand"><span class="xc-brand-mark"><i class="icofont-speech-comments" aria-hidden="true"></i></span><span class="xc-brand-copy"><site class="site">CyberOne</site><small class="xc-brand-caption">Comunidad. Ideas. Conexiones.</small></span></a>
 					<!-- --><ul class="nav navbar-search-user navbar-nav navbar-left hidden-xs hidden-sm">
 						<li>
 							<form class="navbar-form" onsubmit="return false;">
@@ -226,56 +227,76 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 			</nav>
 		</header>
 		
-		<div class="container login-shell">
+		<div class="login-shell">
+            <main class="log-false xc-landing" id="xc-landing">
+                <div class="xc-landing-inner">
+                    <div class="xc-landing-grid">
+                        <section class="xc-hero" aria-labelledby="xc-hero-title">
+                            <div class="xc-eyebrow"><i class="icofont-star" aria-hidden="true"></i> Una comunidad, muchas conversaciones</div>
+                            <h1 id="xc-hero-title">Las buenas conversaciones <span>empiezan aquí.</span></h1>
+                            <p class="xc-hero-description">Conecta con personas, comparte tus ideas y encuentra nuevas amistades.</p>
+                            <ul class="xc-hero-features" aria-label="Nuestra comunidad">
+                                <li><span class="xc-feature-icon"><i class="icofont-speech-comments" aria-hidden="true"></i></span><span><strong>Conversa</strong><small>Comparte lo que te inspira</small></span></li>
+                                <li><span class="xc-feature-icon"><i class="icofont-users-alt-4" aria-hidden="true"></i></span><span><strong>Conecta</strong><small>Conoce nuevas personas</small></span></li>
+                                <li><span class="xc-feature-icon"><i class="icofont-heart" aria-hidden="true"></i></span><span><strong>Participa</strong><small>Una comunidad para todos</small></span></li>
+                            </ul>
+                            <div class="xc-hero-art" aria-hidden="true">
+                                <svg viewBox="0 0 640 240" role="presentation" focusable="false">
+                                    <ellipse class="xc-art-orbit" cx="302" cy="121" rx="228" ry="78" transform="rotate(-17 302 121)" />
+                                    <ellipse class="xc-art-orbit xc-art-orbit-faint" cx="305" cy="124" rx="194" ry="65" transform="rotate(17 305 124)" />
+                                    <circle class="xc-art-dot xc-art-dot-a" cx="94" cy="93" r="9" /><circle class="xc-art-dot xc-art-dot-b" cx="494" cy="59" r="13" />
+                                    <circle class="xc-art-dot xc-art-dot-c" cx="462" cy="176" r="8" /><circle class="xc-art-dot xc-art-dot-d" cx="161" cy="183" r="12" />
+                                    <path class="xc-art-bubble" d="M225 61h154a51 51 0 0 1 51 51v14a51 51 0 0 1-51 51h-73l-40 25v-25h-41a51 51 0 0 1-51-51v-14a51 51 0 0 1 51-51z" />
+                                    <path class="xc-art-line" d="M222 103h123M222 125h88M222 147h58" />
+                                    <path class="xc-art-bubble-small" d="M395 131h58a36 36 0 0 1 36 36v3a36 36 0 0 1-36 36h-12l-22 15v-15h-24a36 36 0 0 1-36-36v-3a36 36 0 0 1 36-36z" />
+                                    <circle class="xc-art-small-dot" cx="399" cy="168" r="5"/><circle class="xc-art-small-dot" cx="421" cy="168" r="5"/><circle class="xc-art-small-dot" cx="443" cy="168" r="5"/>
+                                </svg>
+                            </div>
+                        </section>
 
-			<div class="log-false">
+                        <section class="portada_top xc-login-card" aria-labelledby="xc-login-title">
+                            <div class="xc-login-heading">
+                                <span class="xc-login-mark" aria-hidden="true"><i class="icofont-speech-comments"></i></span>
+                                <div><h2 id="xc-login-title">Bienvenido de vuelta</h2><p>Tu comunidad te está esperando.</p></div>
+                            </div>
+                            <form class="form_signin xc-login-form" autocomplete="on" role="form">
+                                <label for="log_us">Usuario</label>
+                                <div class="xc-login-field">
+                                    <i class="icofont-user" aria-hidden="true"></i>
+                                    <input id="log_us" type="text" name="user_nick" class="form-control" placeholder="Tu usuario" autocomplete="username" required>
+                                </div>
+                                <label for="log_passw">Contraseña</label>
+                                <div class="xc-login-field">
+                                    <i class="icofont-lock" aria-hidden="true"></i>
+                                    <input id="log_passw" type="password" name="user_passw" class="form-control" placeholder="Tu contraseña" autocomplete="current-password" required>
+                                    <button type="button" class="xc-password-toggle" id="xc-password-toggle" aria-controls="log_passw" aria-label="Mostrar contraseña" aria-pressed="false"><i class="icofont-eye" aria-hidden="true"></i></button>
+                                </div>
+                                <div class="xc-forgot"><a data-toggle="modal" href="#modal-rpassw">¿Olvidaste tu contraseña?</a></div>
+                                <button type="submit" class="login__submit btn btn-block btn-red xc-login-submit">Entrar al chat <i class="icofont-arrow-right" aria-hidden="true"></i></button>
+                                <div id="error_login" class="alert alert-danger hidden" role="alert"></div>
+                            </form>
+                            <div class="xc-login-divider"><span>o</span></div>
+                            <div class="xc-signup"><a data-toggle="modal" href="#modal-register">Crear cuenta</a><p>¿Eres nuevo por aquí? Únete a la conversación.</p></div>
+                        </section>
+                    </div>
 
-					<div class="col-lg-12 portada_top">
-
-                        <div class="login">
-                           <div class="login-mark" aria-hidden="true"><i class="icofont-speech-comments"></i></div>
-                           <h1>Bienvenido</h1>
-                           <p class="login-subtitle">Inicia sesión para continuar</p>
-						<form class="form_signin" autocomplete="off" a role="form">
-		                    <div style="margin-bottom: 10px" class="input-group">
-                            <span class="input-group-addon"><i class="icofont-user"></i></span>
-                              <input id="log_us" type="text" class="form-control" name="user_nick" value="" placeholder="Usuario" title="Minimum 5 letters or numbers." oninvalid="this.setCustomValidity('Escriba un Nombre de Usuario')" oninput="setCustomValidity('')" required>                                        
+                    <section class="xc-community" aria-labelledby="xc-community-title">
+                        <div class="xc-community-heading">
+                            <div><h2 id="xc-community-title">Nuestra comunidad</h2><p id="xc-community-status" role="status" aria-live="polite">Consultando los datos de la comunidad…</p></div>
+                            <button type="button" id="xc-refresh-stats" title="Actualizar datos de la comunidad" disabled><i class="icofont-refresh" aria-hidden="true"></i> Actualizar</button>
                         </div>
-                        <div style="margin-bottom: 10px" class="input-group">
-                            <span class="input-group-addon"><i class="icofont-lock"></i></span>
+                        <div class="xc-community-grid">
+                            <div class="xc-community-metric"><div class="xc-metric-label"><span class="xc-online-dot" aria-hidden="true"></span> En línea</div><strong id="xc-online-count">—</strong><small>En la última consulta</small></div>
+                            <div class="xc-community-metric"><div class="xc-metric-label"><i class="icofont-users-alt-4" aria-hidden="true"></i> Miembros</div><strong id="xc-member-count">—</strong><small>Cuentas registradas</small></div>
+                            <div class="xc-community-ranking"><h3><i class="icofont-trophy" aria-hidden="true"></i> Ranking de miembros</h3><p class="xc-ranking-caption">Por contador de mensajes; puede incluir transferencias</p><ol id="xc-ranking"><li class="xc-empty">Cargando ranking…</li></ol></div>
+                            <div class="xc-community-staff"><h3><i class="icofont-shield-alt" aria-hidden="true"></i> Staff conectado</h3><ul id="xc-staff"><li class="xc-empty">Consultando…</li></ul></div>
+                        </div>
+                    </section>
+                    <footer class="xc-landing-footer"><span><strong class="xc-site-name">CyberOne</strong> · Tu comunidad para conectar</span><a data-toggle="modal" href="#terminos_de_uso">Reglamento</a><span>Powered by CyberOne</span></footer>
+                </div>
+            </main>
+        </div>
 
-                            <input id="log_passw" type="password" class="form-control" name="user_passw" placeholder="Password" title="Minmimum 5 letters or numbers." oninvalid="this.setCustomValidity('Escriba su Password')" oninput="setCustomValidity('')" required>
-                        </div>               
-		                    
-		                    <button type="submit" class="login__submit btn btn-block btn-red">Iniciar</button>                                        
-                             <a class="login__submit btn btn-block btn-default btn-rpass" data-toggle="modal" data-dismiss="modal" href="#modal-rpassw">Recuperar Clave</a>  
-		                     
-		                    <div id="error_login" class="alert alert-danger hidden" style="margin-top: 10px;margin-bottom: 0px;" role="alert"></div>
-		                    
-		                </form>
-							
-						</div>
-
-						<footer>
-						<div class="footer" style="font-family: 'Viga'">
-							<div class="col-lg-12 text-center">
-								<p class="site-name" style="margin-bottom: 0px;"></p>
-								<p style="margin-bottom: 0px;">
-									Powered by <a href="mailto:carlosmaxwell93@gmail.com">CyberOne</a>
-								</p>				
-							</div>					
-						</div>
-					</footer>
-						</div>
-						
-
-								
-			    </div>
-					
-
-		</div>
-		
-	
 		<div class="container-fluid">
 			<div class="log-true" style="display: none;">
 				<div class="row">
@@ -531,21 +552,21 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 						<h4 class="modal-title"></i> Acceder</h4>
 					</div>
 					<div class="modal-body">
-						<form class="form_signin" autocomplete="off" a role="form">
+						<form class="form_signin" autocomplete="on" role="form">
 		                    <div style="margin-bottom: 10px" class="input-group">
                             <span class="input-group-addon"><i class="icon-user"></i></span>
-                              <input id="log_us" type="text" class="form-control" name="user_nick" value="" placeholder="Usuario" title="Minimum 5 letters or numbers." oninvalid="this.setCustomValidity('Escriba un Nombre de Usuario')" oninput="setCustomValidity('')" required>                                        
+                              <input id="modal_log_us" type="text" class="form-control" name="user_nick" placeholder="Usuario" aria-label="Usuario" autocomplete="username" required>
                         </div>
                         <div style="margin-bottom: 10px" class="input-group">
                             <span class="input-group-addon"><i class="icon-lock"></i></span>
 
-                            <input id="log_passw" type="password" class="form-control" name="user_passw" placeholder="Password" title="Minmimum 5 letters or numbers." oninvalid="this.setCustomValidity('Escriba su Password')" oninput="setCustomValidity('')" required>
+                            <input id="modal_log_passw" type="password" class="form-control" name="user_passw" placeholder="Contraseña" aria-label="Contraseña" autocomplete="current-password" required>
                         </div>               
 		                    
 		                    <button type="submit" class="login__submit btn btn-block btn-red">Iniciar</button>                                        
                                     <a class="login__submit btn btn-block btn-default btn-rpass" data-toggle="modal" data-dismiss="modal" href="#modal-rpassw" id="rpass_button">Recuperar Clave</a>  
 		                     <!--  error -->
-		                    <div id="error_rpass" class="alert alert-danger hidden" style="margin-top: 10px;margin-bottom: 0px;" role="alert"></div>
+		                    <div id="error_login_modal" class="alert alert-danger hidden" style="margin-top: 10px;margin-bottom: 0px;" role="alert"></div>
 		                    <!-- error -->
 		                </form>
 					</div>
@@ -1400,9 +1421,10 @@ window.cookieconsent.initialise({
 <script type="text/javascript" src="<?= xc_asset('js/theme.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/a11y.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_asset('js/message-colors.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_asset('js/login.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_asset('js/main.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_asset('js/ajax.js') ?>"></script>
-<script type="text/javascript" src="<?= xc_url('assets/js/funciones.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_asset('js/funciones.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/staff.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/audio.js') ?>"></script>
 </body>

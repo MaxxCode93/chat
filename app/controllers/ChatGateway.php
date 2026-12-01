@@ -155,9 +155,8 @@ function handle_interno(): void
     } else {
         $data = str_replace(["\r\n", '%0D%0A', '%0d%0a', '\r\n', '\n'], "\n", $data);
     }
-    $prts = explode("\n", $data); 
-    $chat = new chat; 
-    $haySesion = isset($_SESSION['user_data']['id']) && (int) $_SESSION['user_data']['id'] > 0;
+    $prts = explode("\n", $data);
+    $chat = new chat;
 
     // Cómo viaja la orden:
     //
@@ -210,6 +209,11 @@ function handle_interno(): void
         $POST = $parametros;
 
         $accion = isset($parametros['act']) ? (string) $parametros['act'] : '';
+
+        // Una misma petición puede contener login o bye seguido de otra
+        // acción. La autorización debe reflejar la sesión *actual*, no la que
+        // existía antes de procesar el primer comando.
+        $haySesion = isset($_SESSION['user_data']['id']) && (int) $_SESSION['user_data']['id'] > 0;
 
         if ($accion !== ''
             && in_array($accion, ACCIONES_PUBLICAS, true)

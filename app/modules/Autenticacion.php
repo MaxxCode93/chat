@@ -10,20 +10,29 @@ namespace Server\Modules;
 
 trait Autenticacion
 {
- function start(){ global $db,$ret,$now; 
- $name= 'site_name';
- $info= 'info';
- $ret['exe'][]="insert_sname|$name|$info"; 
-$rating = array(); 
+ function start(){ global $db,$ret,$now;
+ // Los valores viajan como datos JSON, no interpolados en las órdenes
+ // separadas por «|»: los nombres configurados pueden contener ese carácter.
+ // Se conserva la orden histórica para los clientes anteriores.
+ $ret['act']['stats']['site_name'] = getvar('site_name');
+ $ret['act']['stats']['site_info'] = getvar('info');
+ $ret['exe'][]="insert_sname|site_name|info";
+$rating = array();
+$landingRating = array();
 $qry = $db->query("SELECT * FROM users ORDER BY user_mess DESC LIMIT 0,5");
-while($row=$qry->fetch_array(MYSQLI_ASSOC)){ 
-array_push($rating,getdata($row,array('user_nick','user_thumb','user_mess'))); } 
-$ret['act']['stats']['rating'] = $rating; 
-$staff = array(); 
-$qry = $db->query("SELECT * FROM users WHERE user_group>=11 AND user_online='1' ORDER BY user_priv DESC"); 
-while($row=$qry->fetch_array(MYSQLI_ASSOC)){ 
-array_push($staff,getdata($row,array('user_nick','user_thumb'))); } 
+while($row=$qry->fetch_array(MYSQLI_ASSOC)){
+array_push($rating,getdata($row,array('user_nick','user_thumb','user_mess')));
+$landingRating[] = array('nick' => (string) $row['user_nick'], 'count' => (int) $row['user_mess']); }
+$ret['act']['stats']['rating'] = $rating;
+$ret['act']['stats']['landing_rating'] = $landingRating;
+$staff = array();
+$landingStaff = array();
+$qry = $db->query("SELECT * FROM users WHERE user_group>=11 AND user_online='1' ORDER BY user_priv DESC");
+while($row=$qry->fetch_array(MYSQLI_ASSOC)){
+array_push($staff,getdata($row,array('user_nick','user_thumb')));
+$landingStaff[] = array('nick' => (string) $row['user_nick']); }
 $ret['act']['stats']['staff'] = $staff;
+$ret['act']['stats']['landing_staff'] = $landingStaff;
 $onlines = $db->query("SELECT * FROM users WHERE user_online='1'"); 
 $ret['act']['stats']['online'] = $onlines->num_rows;
 $stats = $db->query("SELECT * FROM visitas ORDER BY id DESC limit 0,7"); 
@@ -301,7 +310,13 @@ if ($myself==0) return;
 insert('cmds',array('type'=>'exe','mfrom'=>0,'mdest'=>0,'cmd'=>"bye|$myself|$motivo")); 
 $db->query("UPDATE users SET user_status='2', user_online='0' WHERE id=".$myself); 
 if ($motivo!=3) $ret['exe'][]="bye|$myself|$motivo";
-session_destroy(); 
+// Vaciar toda la identidad y rotar el id invalida la sesión autenticada.
+// Se conserva sólo el token CSRF de la pestaña para poder iniciar sesión de
+// nuevo sin recargar, incluso si «bye» y «login» llegan en la misma cola.
+$csrf = $_SESSION['xc_csrf'] ?? null;
+$_SESSION = [];
+if (is_string($csrf) && $csrf !== '') $_SESSION['xc_csrf'] = $csrf;
+session_regenerate_id(true);
 }
 
 function matate()

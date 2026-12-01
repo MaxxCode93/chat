@@ -197,6 +197,10 @@ var ajax = {
         /* this */
         var self = this;
 
+        // Registro y recuperación pueden esperar a un servidor SMTP lento;
+        // no recortar su tiempo respecto al comportamiento anterior.
+        var esperaCorreo = /(?:^|[\r\n&])act=(?:signup|rpass|rcode)(?:&|[\r\n]|$)/.test(data.data || '');
+
         /* ajax */
         this.exe[a] = $.ajax({
             url: xc_endpoint('gateway'),
@@ -204,6 +208,9 @@ var ajax = {
             type: 'post',
             dataType: 'json',
             cache: false,
+            // Antes de entrar aún no hay latido que detecte una petición
+            // colgada. No limitar el correo ni el long-poll de la sala.
+            timeout: (typeof start !== 'undefined' && start === 0 && !esperaCorreo) ? 15000 : 0,
             success: function(j) {
                 if (data.mx!=null) cmd.refresh(data.mx);
                 
@@ -221,7 +228,15 @@ var ajax = {
                 /* reiniciar time */
                 cliente.time = 0;
 
-                if (j.svr!=null) cliente.server = j.svr;
+                // Si el usuario ya salió, una respuesta en vuelo de la sesión
+                // anterior no debe restaurar su cursor. La respuesta de un
+                // login sí trae el cursor de la sesión recién autenticada.
+                var entered = Array.isArray(j.exe) && j.exe.some(function (action) {
+                    return typeof action === 'string' && action.indexOf('signin|') === 0;
+                });
+                if (j.svr != null && (typeof start === 'undefined' || start !== 0 || entered)) {
+                    cliente.server = j.svr;
+                }
                 
                 if (j.act) {
                     for (var ac in j.act) {
@@ -240,6 +255,17 @@ var ajax = {
                     evaluate.rum(j.exe);
                 }else{
                     evaluate.runlater(j.exe);
+                }
+
+                /* Antes de entrar no hay latido: si se pulsó «Entrar» mientras
+                   llegaba start/bwords, envía ahora lo que quedó en cola. */
+                if (typeof start !== 'undefined' && start === 0 && cliente.out === false) {
+                    for (var pending = cmd.cur; pending < cmd.mx; pending++) {
+                        if (cmd.comando['cm' + pending] != null) {
+                            cmd.send();
+                            break;
+                        }
+                    }
                 }
             },
             error : function (e) {
