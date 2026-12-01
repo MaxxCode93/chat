@@ -8,6 +8,7 @@ PHP CLI con mysqli, y no necesita dependencias de Python ni Composer.
 Si PHP no está en el PATH, indica su ruta en XC_PHP_BIN.
 """
 
+import copy
 import hashlib
 import http.cookiejar
 import json
@@ -92,6 +93,12 @@ def php_literal(value):
 
 def browser():
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+
+def session_cookie(opener):
+    jar = next(handler.cookiejar for handler in opener.handlers
+               if isinstance(handler, urllib.request.HTTPCookieProcessor))
+    return next(cookie for cookie in jar if cookie.name == 'PHPSESSID')
 
 
 def request(opener, url, params=None):
@@ -289,6 +296,46 @@ return false;
                 status2, html2, _ = request(op, base + 'panel/sistema')
                 check(status == 200 and 'Cambio guardado' in html and status2 == 200 and 'value="Prueba HTTP"' in html2,
                       'POST al panel con CSRF persiste el cambio')
+                status, result, body = gateway(op, base, token, [{'act': 'start'}])
+                stats = result.get('act', {}).get('stats', {})
+                check(status == 200 and stats.get('site_name') == 'Prueba HTTP'
+                      and stats.get('landing_rating', [{}])[0].get('nick') == 'admin'
+                      and isinstance(stats.get('landing_rating', [{}])[0].get('count'), int),
+                      'la portada recibe la marca y el ranking reales en JSON', body)
+
+                # Cerrar la sesión rota su id, elimina la identidad y conserva
+                # el CSRF de la pestaña para permitir entrar sin recargar.
+                old_cookie = copy.copy(session_cookie(op))
+                old_browser = browser()
+                old_jar = next(h.cookiejar for h in old_browser.handlers
+                               if isinstance(h, urllib.request.HTTPCookieProcessor))
+                old_jar.set_cookie(old_cookie)
+                status, result, body = gateway(op, base, token, [
+                    {'act': 'bye', 'motivo': 2},
+                    {'act': 'message', 'from': 0, 'msg': 'no debe enviarse',
+                     'ap': 'afterlogout', 'format': '000#000000'},
+                ])
+                check(status == 200 and any(x.startswith('bye|') for x in exe(result))
+                      and 'apr|afterlogout' not in exe(result),
+                      'una acción privada posterior a bye se rechaza en la misma petición', body)
+                check(session_cookie(op).value != old_cookie.value, 'al salir se rota el id de sesión')
+                status, old_panel, _ = request(old_browser, base + 'panel')
+                check(status == 200 and 'id="xc-landing"' in old_panel and 'class="adm-wrap"' not in old_panel,
+                      'la cookie autenticada anterior deja de servir tras salir')
+                status, new_panel, _ = request(op, base + 'panel')
+                check(status == 200 and 'id="xc-landing"' in new_panel and 'class="adm-wrap"' not in new_panel,
+                      'la nueva sesión no conserva acceso al panel')
+                status, result, body = gateway(op, base, token, [{'act': 'login', 'user_nick': 'admin', 'user_passw': password}])
+                check(status == 200 and any(x.startswith('signin|') for x in exe(result)),
+                      'se puede volver a entrar con el CSRF de la pestaña', body)
+                status, panel_again, _ = request(op, base + 'panel')
+                check(status == 200 and 'class="adm-wrap"' in panel_again, 'el panel vuelve a exigir una sesión autenticada')
+                status, result, body = gateway(op, base, token, [
+                    {'act': 'bye', 'motivo': 2}, {'act': 'login', 'user_nick': 'admin', 'user_passw': password},
+                ])
+                check(status == 200 and any(x.startswith('bye|') for x in exe(result))
+                      and any(x.startswith('signin|') for x in exe(result)),
+                      'bye y un login inmediato pueden compartir la misma cola', body)
 
                 new_password = "Otra'&+%=\\789"
                 status, result, body = gateway(op, base, token, [{'act': 'chgpassw', 'changePass1': password, 'changePass2': new_password}])

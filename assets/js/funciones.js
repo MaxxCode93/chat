@@ -1,8 +1,16 @@
-function insert_sname(name,info){
-	   $('.site-name,.site').html(''); 
-       $('.site-name').html(name+" - "+info); 
-       $('.site').html(name); 
-	}
+function insert_sname(name, info) {
+    // start() envía la configuración como datos, para no romper el protocolo
+    // si el nombre contiene «|» y para no interpretar HTML del panel.
+    if (typeof stats !== 'undefined' && typeof stats.site_name === 'string') {
+        name = stats.site_name || 'CyberOne';
+        info = stats.site_info || '';
+    }
+    name = name || 'CyberOne';
+    info = info || '';
+    $('.site-name').text(info ? name + ' - ' + info : name);
+    $('.site, .xc-site-name').text(name);
+    if (typeof app_title !== 'undefined') app_title = name;
+}
     
 /* new sms */
 var mensaje = {

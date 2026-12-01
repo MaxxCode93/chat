@@ -123,7 +123,7 @@ if ($(window).width()<768) {
     createflagrules();
 
     /* cookie user */
-    $('#log_us').val($.cookie('login'));
+    $('.form_signin input[name="user_nick"]').val($.cookie('login'));
 
     /* permitir notificaciones */
     notificationdesktop();
@@ -140,12 +140,14 @@ if ($(window).width()<768) {
     /* login */
     $(document.body).on('submit','.form_signin',function(e) {
         e.preventDefault();      
-        var submit = $(this).find('button[type="submit"]');
-        /* show loading */
+        var form = $(this);
+        var submit = form.find('button[type="submit"]');
+        $('.form_signin .alert.alert-danger').stop(true, true).addClass('hidden').hide();
+        /* Cada formulario usa sus propios campos, también el login modal. */
         submit.data('text', submit.html());
         submit.prop('disabled', true);
         submit.html("Iniciando...");
-        cmd.add({act: 'login', user_nick: $('#log_us').val(), user_passw: $('#log_passw').val()},1);
+        cmd.add({act: 'login', user_nick: form.find('[name="user_nick"]').val(), user_passw: form.find('[name="user_passw"]').val()},1);
         return false;
     });
     
@@ -1325,8 +1327,8 @@ function long2ip(w) {
 }
 
 function show_login_ac() {
-	$('#modal-change-data').hide();
-    $('#modal-login').show();
+    $('#modal-change-data').modal('hide');
+    $('#modal-login').modal('show');
 }
 
 function signup(w,e) {
@@ -1483,6 +1485,7 @@ function changethumb(id,thumb) {
 }
 
 function signin(id,nick,sexo,edad,avatar,grupo,estrellas,status,ip,mensajes,priv,mudo,localice,firma,nav,platform,estado) {
+$('body').removeClass('xc-guest');
 if ($(window).width()<768) {
     $('.navbar-brand').hide();
 }
@@ -1494,10 +1497,7 @@ $('.log-false,.start,.register').hide();
 	$('.opcion1').removeClass('hidden');
 	$('.notify,.sms,.s_amigos').removeClass('hidden');
     $('#mynavbar').removeClass('container').addClass('container-fluid');
-    $('.dropdown-user-opcion li').each(function(){
-        if ($(this).hasClass('vis')) $(this).removeClass('vis');
-        else $(this).addClass('vis');
-    });
+    $('.dropdown-user-opcion li').addClass('vis');
     if (priv&8==8) {
         $('.qban').each(function(){
             $(this).removeClass('hidden')
@@ -1546,9 +1546,8 @@ $('.log-false,.start,.register').hide();
     */
 }
 function logout() {
-	if ($(window).width()>768) {
+    $('body').addClass('xc-guest');
     $('.navbar-brand').show();
-     }
 	$('.log-false,.start,.register').show();
 	$('#uspreferencias,#usperfil,.qban').addClass('hidden');
 	$('.opcion1').addClass('hidden');
@@ -1556,45 +1555,44 @@ function logout() {
     $('.log-true,.navbar-search-user').hide();
     $('#mynavbar').removeClass('container-fluid').addClass('container');
     play("logout");
-    $('.dropdown-user-opcion li').each(function(){
-        if ($(this).hasClass('vis')) $(this).removeClass('vis');
-        else $(this).addClass('vis');
-    });
+    $('.dropdown-user-opcion li').removeClass('vis');
     if ($('#view_user_list').is(':visible')) $('#view_user_list').addClass('hidden');
     cliente.endcheck();
+    // Una entrada nueva debe partir de su propio cursor, no de eventos de la sesion anterior.
+    cliente.server = 0;
     clearTimeout(intervaloT);
     cliente.init = 0;
     cliente.ping = 6;
     prv = 0, start = 0;
-    var _submit = $('.form_signin').find('button[type="submit"]');
-    _submit.html(_submit.data('text')).attr('disabled',false);
-    $('#log-passw').val('');acttitle();
+    reset_signin_buttons();
+    $('.form_signin input[name="user_passw"]').val('');
+    if (window.XCLanding) window.XCLanding.resetPassword();
+    acttitle();
     $('#myavatar').attr('src', XC.url('storage/public/avatars/default.png'));
 }
 
 function expulsar() {
-	if ($(window).width()>768) {
+    $('body').addClass('xc-guest');
     $('.navbar-brand').show();
-     }
 	$('.log-false,.start,.register').show();
 	$('#uspreferencias,#usperfil,.qban').addClass('hidden');
 	$('.opcion1').addClass('hidden');
 	$('.notify,.sms,.s_amigos').addClass('hidden');
     $('.log-true,.navbar-search-user').hide();
     $('#mynavbar').removeClass('container-fluid').addClass('container'); 
-    $('.dropdown-user-opcion li').each(function(){
-        if ($(this).hasClass('vis')) $(this).removeClass('vis');
-        else $(this).addClass('vis');
-    });
+    $('.dropdown-user-opcion li').removeClass('vis');
     if ($('#view_user_list').is(':visible')) $('#view_user_list').addClass('hidden');
     cliente.endcheck();
+    // Una entrada nueva debe partir de su propio cursor, no de eventos de la sesion anterior.
+    cliente.server = 0;
     clearTimeout(intervaloT);
     cliente.init = 0;
     cliente.ping = 6;
     prv = 0, start = 0;
-    var _submit = $('.form_signin').find('button[type="submit"]');
-    _submit.html(_submit.data('text')).attr('disabled',false);
-    $('#log-passw').val('');acttitle();
+    reset_signin_buttons();
+    $('.form_signin input[name="user_passw"]').val('');
+    if (window.XCLanding) window.XCLanding.resetPassword();
+    acttitle();
     $('#myavatar').attr('src', XC.url('storage/public/avatars/default.png'));
     $('.navbar-brand').show();
 }
@@ -1652,8 +1650,9 @@ function bye(i,m) { /* id,motivo  i = myself en el server */
     }
     
 
-    /* si soy yo */
-    if (i==yo) {
+    /* Si ya salimos localmente, la confirmacion no debe volver a cerrar
+       la sesion ni borrar el cursor de un login en la misma respuesta. */
+    if (i==yo && start!=0) {
         if (m=='3') {
             $.alert({
                 title: 'Has sido desconectado',
@@ -1669,14 +1668,24 @@ function countusers() {
     return $('#cntonline').find('.badge').html(set);
 }
 
+function reset_signin_buttons() {
+    $('.form_signin button[type="submit"]').each(function () {
+        var button = $(this);
+        var original = button.data('text');
+        if (original != null) button.html(original);
+        button.prop('disabled', false);
+    });
+}
+
 function log_error(w) {
     var mot = ['No existe el usuario...','Contrase&ntilde;a incorrecta...','Estas baneado del servidor...','Su cuenta no esta activada. <a data-toggle="modal" data-dismiss="modal" href="#modal-rcode">Re-enviar codigo de activacion?</a>',''];
-    var self = $('.form_signin');
+    var self = $('.form_signin').filter(function () {
+        return $(this).find('button[type="submit"]').prop('disabled');
+    });
+    if (!self.length) self = $('.form_signin:visible').first();
     var err = self.find('.alert.alert-danger');
-    var _submit = self.find('button[type="submit"]');
-    _submit.prop('disabled', false);
-    _submit.html(_submit.data('text'));
-   return err.html(mot[w]).removeClass('hidden').slideDown();
+    reset_signin_buttons();
+    return err.html(mot[w]).removeClass('hidden').slideDown();
 }
 
 function rpass_error(w) {
@@ -1700,7 +1709,7 @@ function rcode_error(w) {
 }
 
 function start_complete(){
-    
+
     for(var t in stats.rating){
         var pt=stats.rating[t].split("\|");
         var pos=$('img.img-rating').length+1;

@@ -49,6 +49,8 @@ async function zoneColor(page, expected) {
 }
 
 async function dismissCookies(page) {
+    // Cookieconsent se instala en window.load, después de DOMContentLoaded.
+    await page.waitForLoadState('load');
     const button = page.locator('.cc-dismiss');
     if (await button.isVisible().catch(() => false)) {
         await button.click();
@@ -56,7 +58,7 @@ async function dismissCookies(page) {
     }
 }
 
-async function mobileNavFits(page, label) {
+async function mobileNavFits(page, label, expectedHeight = 52) {
     const layout = await page.evaluate(() => {
         const nav = document.querySelector('.navbar').getBoundingClientRect();
         const brand = document.querySelector('.navbar-brand').getBoundingClientRect();
@@ -66,7 +68,7 @@ async function mobileNavFits(page, label) {
         return { nav: nav.toJSON(), brand: brand.toJSON(), buttons,
             width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth };
     });
-    assert.strictEqual(Math.round(layout.nav.height), 52, `${label}: altura de la barra`);
+    assert.strictEqual(Math.round(layout.nav.height), expectedHeight, `${label}: altura de la barra`);
     assert(layout.scroll <= layout.width, `${label}: sin desbordamiento horizontal`);
     assert(layout.buttons.length > 0 && layout.brand.right <= layout.buttons[0].rect.left + 1,
         `${label}: el nombre no tapa las acciones`);
@@ -170,7 +172,7 @@ async function main() {
         await page.locator('.log-false').waitFor({ state: 'visible' });
         await dismissCookies(page);
         assert.strictEqual(await page.locator('html').getAttribute('data-theme'), 'dark');
-        await contrast(page, '.portada_top h1', '.portada_top', 'portada oscura');
+        await contrast(page, '.xc-login-heading h2', '.portada_top', 'portada oscura');
         await contrast(page, '.log-false .btn-red', '.log-false .btn-red', 'botón de entrada');
         assert.strictEqual(await css(page, '.navbar', 'background-image'), 'none');
 
@@ -304,11 +306,11 @@ async function main() {
         await phone.goto(base, { waitUntil: 'domcontentloaded' });
         await phone.locator('.log-false').waitFor({ state: 'visible' });
         await dismissCookies(phone);
-        await mobileNavFits(phone, 'portada oscura a 320px');
-        await contrast(phone, '.portada_top h1', '.portada_top', 'portada móvil oscura');
+        await mobileNavFits(phone, 'portada oscura a 320px', 64);
+        await contrast(phone, '.xc-login-heading h2', '.portada_top', 'portada móvil oscura');
         const originalName = await phone.locator('.navbar-brand site').textContent();
         await phone.locator('.navbar-brand site').evaluate(el => { el.textContent = 'Nombre de comunidad especialmente largo'; });
-        await mobileNavFits(phone, 'nombre largo en la portada');
+        await mobileNavFits(phone, 'nombre largo en la portada', 64);
         await phone.locator('.navbar-brand site').evaluate((el, value) => { el.textContent = value; }, originalName);
         await phone.locator('li.register a').tap();
         await phone.locator('#modal-register').waitFor({ state: 'visible' });
@@ -317,11 +319,11 @@ async function main() {
         await phone.locator('#xc-theme-toggle').tap(); // dark -> auto
         await phone.locator('#xc-theme-toggle').tap(); // auto -> light
         assert.strictEqual(await phone.locator('html').getAttribute('data-theme'), 'light');
-        await phone.waitForFunction(() => getComputedStyle(document.querySelector('.portada_top h1')).color === 'rgb(23, 35, 57)');
-        await mobileNavFits(phone, 'portada clara a 320px');
-        await contrast(phone, '.portada_top h1', '.portada_top', 'portada móvil clara');
+        await phone.waitForFunction(() => getComputedStyle(document.querySelector('.xc-login-heading h2')).color === 'rgb(23, 35, 57)');
+        await mobileNavFits(phone, 'portada clara a 320px', 64);
+        await contrast(phone, '.xc-login-heading h2', '.portada_top', 'portada móvil clara');
         await phone.setViewportSize({ width: 390, height: 844 });
-        await mobileNavFits(phone, 'portada clara a 390px');
+        await mobileNavFits(phone, 'portada clara a 390px', 64);
         await phone.setViewportSize({ width: 320, height: 720 });
         await phone.locator('#xc-theme-toggle').tap(); // light -> dark
         await login(phone);
