@@ -25,10 +25,10 @@
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/simple-line-icons.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/dataTables.bootstrap.min.css') ?>" />
 		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/fonts/open_sans/open-sans.css') ?>" />
-		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v4/main.css') ?>" />
-		<!-- Capa de tema v5: se carga DESPUÉS de main.css y sólo redefine
-		     color, tipografía, radios y sombras. No cambia la estructura. -->
-		<link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/v5/theme.css') ?>" />
+		<link type="text/css" rel="stylesheet" href="<?= xc_asset('css/v4/main.css') ?>" />
+		<!-- Capa de tema v5: se carga DESPUÉS de main.css y adapta colores,
+		     componentes y detalles de presentación para escritorio y móvil. -->
+		<link type="text/css" rel="stylesheet" href="<?= xc_asset('css/v5/theme.css') ?>" />
         <link rel="stylesheet" type="text/css" href="<?= xc_url('assets/css/cookieconsent.min.css') ?>" /> 
         <link type="text/css" rel="stylesheet" href="<?= xc_url('assets/css/notifIt.css') ?>">
 		<style>
@@ -226,14 +226,16 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 			</nav>
 		</header>
 		
-		<div style="width: 340px;" class="container">	
-		
+		<div class="container login-shell">
+
 			<div class="log-false">
-				
-					<div class="col-lg-12 portada_top" style="overflow: hidden; background: #e2e6ea !important;border-radius: 10px;text-align: center; padding: 20px;">
-                           
+
+					<div class="col-lg-12 portada_top">
+
                         <div class="login">
-                           <h4 class=""><i class="icofont-login"></i> Login</h4>  
+                           <div class="login-mark" aria-hidden="true"><i class="icofont-speech-comments"></i></div>
+                           <h1>Bienvenido</h1>
+                           <p class="login-subtitle">Inicia sesión para continuar</p>
 						<form class="form_signin" autocomplete="off" a role="form">
 		                    <div style="margin-bottom: 10px" class="input-group">
                             <span class="input-group-addon"><i class="icofont-user"></i></span>
@@ -508,7 +510,7 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 									<div class="row">
 										<div class="input-group">		        
 									       	<input type="text" id="tx-mess" maxlength="200" placeholder="Escriba su mensaje aqui..." style="border-radius: 20px;" class="form-control">
-									        <span class="input-group-addon btn" onclick="send_message();" style="border-radius: 20px;" role="button"><img src="<?= xc_url('assets/img/chat/enviar.png') ?>" width="20" height="20"></span>
+									        <span class="input-group-btn"><button type="button" class="btn xc-send" onclick="send_message();" aria-label="Enviar mensaje"><i class="icofont-paper-plane" aria-hidden="true"></i></button></span>
 									    </div>
 									</div>
 									
@@ -1363,7 +1365,7 @@ window.XC.csrf = <?= json_encode(defined('XC_SECURITY_LOADED') ? xc_csrf_token()
 	<script type="text/javascript" src="<?= xc_url('assets/js/favico.min.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/chart.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/bootstrap-progressbar.min.js') ?>"></script>
-    <script type="text/javascript" src="<?= xc_url('assets/js/notifIt.js') ?>"></script>
+    <script type="text/javascript" src="<?= xc_asset('js/notifIt.js') ?>"></script>
 	<script type="text/javascript" src="<?= xc_url('assets/js/cookieconsent.min.js') ?>"></script>
 
 <!-- <script>  
@@ -1375,10 +1377,13 @@ window.addEventListener("load", function(){
 window.cookieconsent.initialise({
   "palette": {
     "popup": {
-      "background": "#252e39"
+      "background": "var(--x-surface)",
+      "text": "var(--x-text)"
     },
     "button": {
-      "background": "#14a7d0"
+      "background": "var(--x-action)",
+      "hover": "var(--x-action-hover)",
+      "text": "#ffffff"
     }
   },
   "showLink": false,
@@ -1392,9 +1397,10 @@ window.cookieconsent.initialise({
 
 </script> 
 <script type="text/javascript" src="<?= xc_url('assets/plugins/alertify/alertify.js') ?>"></script>
-<script type="text/javascript" src="<?= xc_url('assets/js/theme.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_asset('js/theme.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/a11y.js') ?>"></script>
-<script type="text/javascript" src="<?= xc_url('assets/js/main.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_asset('js/message-colors.js') ?>"></script>
+<script type="text/javascript" src="<?= xc_asset('js/main.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_asset('js/ajax.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/funciones.js') ?>"></script>
 <script type="text/javascript" src="<?= xc_url('assets/js/staff.js') ?>"></script>

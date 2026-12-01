@@ -7,9 +7,8 @@
  * el HTML del chat (app/views/home.php, 1.381 líneas) está lleno de clases de
  * Bootstrap 3 combinadas con reglas propias. Reescribir eso de golpe significa
  * romper la sala de mensajes, las listas, los modales y los formularios el
- * mismo día. Una capa permite cambiar la identidad visual (color, tipografía,
- * radios, sombras, espaciado) sin tocar la estructura, y se puede revertir
- * quitando una etiqueta <link>.
+ * mismo día. Una capa permite adaptar la identidad visual y pequeños detalles
+ * de presentación móvil sin sustituir los componentes ni sus acciones.
  *
  * Todo se define con variables CSS para que el modo oscuro sea un cambio de
  * valores y no una segunda copia de las reglas.
@@ -23,23 +22,60 @@
 /* ====================================================================== */
 
 :root {
-  /* Marca: azul profundo con acento cian, legible sobre blanco y sobre
-     negro. El verde de la v4 (#00c292) se mantiene como color de éxito. */
-  --x-bg:            #f4f6fb;
+  color-scheme: light;
+  /* Superficies, texto y estados compartidos por el chat y el panel. */
+  --x-bg:            #f2f5fb;
   --x-surface:       #ffffff;
-  --x-surface-2:     #eef1f7;
-  --x-border:        #dfe4ee;
-  --x-text:          #1c2436;
-  --x-text-soft:     #5c6679;
-  --x-text-muted:    #8b95a8;
+  --x-surface-2:     #eef3fa;
+  --x-chat-bg:       #f5f8fc;
+  --x-chat-hover:    #eaf0f8;
+  --x-avatar-fallback: #dce6f2;
+  --x-border:        #dce4ef;
+  --x-text:          #172339;
+  --x-text-soft:     #4c5a6e;
+  --x-text-muted:    #5d6b80;
 
-  --x-brand:         #2563eb;
-  --x-brand-dark:    #1d4ed8;
-  --x-brand-soft:    #e8efff;
-  --x-accent:        #06b6d4;
-  --x-success:       #00a97f;
-  --x-warning:       #d97706;
-  --x-danger:        #dc2626;
+  --x-brand:         #1d4ed8;
+  --x-brand-dark:    #163ea8;
+  --x-brand-soft:    #e6effb;
+  --x-accent:        #087e94;
+  --x-success:       #087a60;
+  --x-warning:       #a45104;
+  --x-danger:        #b42318;
+  --x-info-bg:       #e6effb;
+  --x-info-text:     #294f7a;
+  --x-success-bg:    #e3f5ed;
+  --x-warning-bg:    #fff1d8;
+  --x-danger-bg:     #fff0ef;
+
+  /* Los botones mantienen texto blanco en ambos temas; el azul de enlaces
+     cambia por separado para que también contraste sobre superficies oscuras. */
+  --x-action:         #2256d5;
+  --x-action-hover:   #1741b0;
+  --x-action-success: #087a60;
+  --x-action-warning: #a45104;
+  --x-action-danger:  #b42318;
+  --x-action-info:    #166586;
+
+  /* Rangos heredados, adaptados para que sigan diferenciándose y se lean
+     también sobre el aviso de entrada y el resaltado de una fila. */
+  --x-rank-1:  #037607;
+  --x-rank-2:  #556d23;
+  --x-rank-3:  #800080;
+  --x-rank-4:  #a24d15;
+  --x-rank-5:  #4464a6;
+  --x-rank-6:  #c7085b;
+  --x-rank-7:  #5a60a0;
+  --x-rank-8:  #993300;
+  --x-rank-9:  #9401f8;
+  --x-rank-10: #a607d5;
+  --x-rank-11: #3b3bbd;
+  --x-rank-12: #0303fe;
+  --x-rank-13: #a53486;
+  --x-rank-14: #aa4440;
+  --x-rank-15: #172339;
+  --x-rank-16: #cc080c;
+  --x-rank-17: #6c3483;
 
   --x-radius:        12px;
   --x-radius-sm:     8px;
@@ -65,53 +101,125 @@
   --x-font: "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --x-font-display: "Viga", "Roboto", "Segoe UI", Arial, sans-serif;
 
-  --x-header-h: 56px;
+  --x-header-h: 52px;
   --x-transition: 160ms cubic-bezier(.4, 0, .2, 1);
 }
 
 /* Modo oscuro: mismos nombres, otros valores. Se activa por preferencia del
-   sistema o a mano con data-theme="dark" en <html> (lo pone main.js y lo
-   recuerda en localStorage). */
+   sistema o a mano con data-theme="dark" en <html> (theme.js guarda la
+   elección en localStorage y el script temprano la aplica antes de pintar). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --x-bg:          #0f1522;
-    --x-surface:     #171f2f;
-    --x-surface-2:   #1f2939;
-    --x-border:      #2b3648;
-    --x-text:        #e8ecf4;
-    --x-text-soft:   #a7b1c2;
-    --x-text-muted:  #7b8698;
+    color-scheme: dark;
+    --x-bg:          #0b1220;
+    --x-surface:     #151f30;
+    --x-surface-2:   #1b2b3f;
+    --x-chat-bg:     #0e1827;
+    --x-chat-hover:  #1b2b3f;
+    --x-avatar-fallback: #bdcce0;
+    --x-border:      #34455c;
+    --x-text:        #eef4ff;
+    --x-text-soft:   #b5c4d9;
+    --x-text-muted:  #a4b3c8;
 
-    --x-brand:       #5b8cff;
-    --x-brand-dark:  #3f74f0;
-    --x-brand-soft:  #1b2a4a;
-    --x-accent:      #22d3ee;
+    --x-brand:       #92b8ff;
+    --x-brand-dark:  #c5d8ff;
+    --x-brand-soft:  #20354e;
+    --x-accent:      #65d3e5;
+    --x-success:     #69ddb5;
+    --x-warning:     #ffc16c;
+    --x-danger:      #ffaaa5;
+    --x-info-bg:     #20354e;
+    --x-info-text:   #c3defc;
+    --x-success-bg:  #193c35;
+    --x-warning-bg:  #423622;
+    --x-danger-bg:   #432a34;
+    --x-action:       #2457cc;
+    --x-action-hover: #346ada;
+
+    --x-rank-1:  #69b571;
+    --x-rank-2:  #96ad57;
+    --x-rank-3:  #c294cd;
+    --x-rank-4:  #f18a40;
+    --x-rank-5:  #78a3fb;
+    --x-rank-6:  #f67cb3;
+    --x-rank-7:  #999aff;
+    --x-rank-8:  #c79a89;
+    --x-rank-9:  #c888ff;
+    --x-rank-10: #dd7dff;
+    --x-rank-11: #9b9fe0;
+    --x-rank-12: #979bff;
+    --x-rank-13: #c993c2;
+    --x-rank-14: #e38d89;
+    --x-rank-15: #eef4ff;
+    --x-rank-16: #f68187;
+    --x-rank-17: #b29cc6;
 
     --x-shadow-sm:   0 1px 2px rgba(0, 0, 0, .4);
     --x-shadow:      0 4px 16px rgba(0, 0, 0, .45);
     --x-shadow-lg:   0 16px 40px rgba(0, 0, 0, .55);
     --x-ring:        0 0 0 3px rgba(91, 140, 255, .35);
   }
+
+  :root:not([data-theme="light"]) .xc-message-text {
+    color: var(--x-message-dark, var(--x-text));
+  }
 }
 
 :root[data-theme="dark"] {
-  --x-bg:          #0f1522;
-  --x-surface:     #171f2f;
-  --x-surface-2:   #1f2939;
-  --x-border:      #2b3648;
-  --x-text:        #e8ecf4;
-  --x-text-soft:   #a7b1c2;
-  --x-text-muted:  #7b8698;
+  color-scheme: dark;
+  --x-bg:          #0b1220;
+  --x-surface:     #151f30;
+  --x-surface-2:   #1b2b3f;
+  --x-chat-bg:     #0e1827;
+  --x-chat-hover:  #1b2b3f;
+  --x-avatar-fallback: #bdcce0;
+  --x-border:      #34455c;
+  --x-text:        #eef4ff;
+  --x-text-soft:   #b5c4d9;
+  --x-text-muted:  #a4b3c8;
 
-  --x-brand:       #5b8cff;
-  --x-brand-dark:  #3f74f0;
-  --x-brand-soft:  #1b2a4a;
-  --x-accent:      #22d3ee;
+  --x-brand:       #92b8ff;
+  --x-brand-dark:  #c5d8ff;
+  --x-brand-soft:  #20354e;
+  --x-accent:      #65d3e5;
+  --x-success:     #69ddb5;
+  --x-warning:     #ffc16c;
+  --x-danger:      #ffaaa5;
+  --x-info-bg:     #20354e;
+  --x-info-text:   #c3defc;
+  --x-success-bg:  #193c35;
+  --x-warning-bg:  #423622;
+  --x-danger-bg:   #432a34;
+  --x-action:       #2457cc;
+  --x-action-hover: #346ada;
+
+  --x-rank-1:  #69b571;
+  --x-rank-2:  #96ad57;
+  --x-rank-3:  #c294cd;
+  --x-rank-4:  #f18a40;
+  --x-rank-5:  #78a3fb;
+  --x-rank-6:  #f67cb3;
+  --x-rank-7:  #999aff;
+  --x-rank-8:  #c79a89;
+  --x-rank-9:  #c888ff;
+  --x-rank-10: #dd7dff;
+  --x-rank-11: #9b9fe0;
+  --x-rank-12: #979bff;
+  --x-rank-13: #c993c2;
+  --x-rank-14: #e38d89;
+  --x-rank-15: #eef4ff;
+  --x-rank-16: #f68187;
+  --x-rank-17: #b29cc6;
 
   --x-shadow-sm:   0 1px 2px rgba(0, 0, 0, .4);
   --x-shadow:      0 4px 16px rgba(0, 0, 0, .45);
   --x-shadow-lg:   0 16px 40px rgba(0, 0, 0, .55);
   --x-ring:        0 0 0 3px rgba(91, 140, 255, .35);
+}
+
+:root[data-theme="dark"] .xc-message-text {
+  color: var(--x-message-dark, var(--x-text));
 }
 
 /* ====================================================================== */
@@ -134,13 +242,16 @@ h1, h2, h3, h4, h5, h6 {
   letter-spacing: -.01em;
 }
 
-a {
+a,
+a[href] {
   color: var(--x-brand);
   transition: color var(--x-transition);
 }
 
 a:hover,
-a:focus {
+a:focus,
+a[href]:hover,
+a[href]:focus {
   color: var(--x-brand-dark);
   text-decoration: none;
 }
@@ -181,7 +292,8 @@ textarea:focus-visible,
 /* ====================================================================== */
 
 .navbar.navbar-default {
-  background: var(--x-surface);
+  /* main.css declara el color de fondo con !important. */
+  background: var(--x-surface) !important;
   border: 0;
   border-bottom: 1px solid var(--x-border);
   box-shadow: var(--x-shadow-sm);
@@ -191,7 +303,7 @@ textarea:focus-visible,
 }
 
 .navbar.navbar-default .navbar-brand {
-  color: var(--x-text);
+  color: var(--x-text) !important;
   font-family: var(--x-font-display);
   font-size: 20px;
   height: var(--x-header-h);
@@ -347,40 +459,53 @@ input.navbar-search {
 }
 
 .btn-primary,
-.btn-primary:focus {
-  background: var(--x-brand);
-  border-color: var(--x-brand);
+.btn.btn-primary,
+a.btn-primary,
+.btn-red,
+.btn-send {
+  background: var(--x-action);
+  border-color: var(--x-action);
+  color: #fff;
+  box-shadow: none;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn.btn-primary:hover,
+.btn.btn-primary:focus,
+a.btn-primary:hover,
+a.btn-primary:focus,
+.btn-red:hover,
+.btn-red:focus,
+.btn-send:hover,
+.btn-send:focus {
+  background: var(--x-action-hover);
+  border-color: var(--x-action-hover);
   color: #fff;
 }
 
-.btn-primary:hover {
-  background: var(--x-brand-dark);
-  border-color: var(--x-brand-dark);
-  box-shadow: var(--x-shadow-sm);
-}
-
-.btn-default {
+.btn-default,
+a.btn-default {
   background: var(--x-surface);
   border-color: var(--x-border);
   color: var(--x-text);
 }
 
 .btn-default:hover,
-.btn-default:focus {
+.btn-default:focus,
+a.btn-default:hover,
+a.btn-default:focus,
+.btn-default.active,
+.open > .dropdown-toggle.btn-default {
   background: var(--x-surface-2);
   border-color: var(--x-border);
   color: var(--x-text);
 }
 
-.btn-danger {
-  background: var(--x-danger);
-  border-color: var(--x-danger);
-}
-
-.btn-success {
-  background: var(--x-success);
-  border-color: var(--x-success);
-}
+.btn-danger { background: var(--x-action-danger); border-color: var(--x-action-danger); color: #fff; }
+.btn-success { background: var(--x-action-success); border-color: var(--x-action-success); color: #fff; }
+.btn-warning { background: var(--x-action-warning); border-color: var(--x-action-warning); color: #fff; }
+.btn-info { background: var(--x-action-info); border-color: var(--x-action-info); color: #fff; }
 
 .btn[disabled],
 .btn.disabled,
@@ -421,7 +546,8 @@ fieldset[disabled] .btn {
 
 .label-primary,
 .badge-primary {
-  background: var(--x-brand);
+  background: var(--x-action);
+  color: #fff;
 }
 
 /* ====================================================================== */
@@ -506,6 +632,7 @@ label {
 }
 
 /* Cada mensaje. Se apuntan las clases que usa el generador de la v4
+   (write_msg construye el HTML desde el servidor) y la v4
    (write_msg construye el HTML desde el servidor) y las del CSS antiguo. */
 .msg,
 .message,
@@ -640,7 +767,12 @@ img.user-thumb.thumb-450 {
 }
 
 .modal-header {
+  /* La v4 aplica un gradiente y un background-color !important. */
+  background: var(--x-surface-2) !important;
   border-bottom: 1px solid var(--x-border);
+  border-radius: var(--x-radius) var(--x-radius) 0 0;
+  box-shadow: none;
+  color: var(--x-text);
   padding: var(--x-space-4) var(--x-space-5);
 }
 
@@ -684,6 +816,8 @@ img.user-thumb.thumb-450 {
 }
 
 .alertify .ajs-header {
+  /* alertify.css también fija el fondo con !important. */
+  background: var(--x-surface-2) !important;
   border-bottom: 1px solid var(--x-border);
   font-family: var(--x-font-display);
 }
@@ -692,16 +826,69 @@ img.user-thumb.thumb-450 {
   border-top: 1px solid var(--x-border);
 }
 
-.alertify .ajs-button {
+.alertify .ajs-footer .ajs-buttons .ajs-button {
+  background: var(--x-surface-2);
+  border: 1px solid var(--x-border);
   border-radius: var(--x-radius-sm);
+  color: var(--x-text);
   font-weight: 500;
 }
 
-.alertify .ajs-button.ajs-ok {
-  background: var(--x-brand);
-  border-color: var(--x-brand);
+.alertify .ajs-footer .ajs-buttons .ajs-button.ajs-ok {
+  background: var(--x-action);
+  border-color: var(--x-action);
   color: #fff;
 }
+
+.alertify-notifier .ajs-message {
+  background: var(--x-surface);
+  border-color: var(--x-border);
+  border-radius: var(--x-radius-sm);
+  box-shadow: var(--x-shadow);
+  color: var(--x-text);
+  text-shadow: none;
+}
+
+.alertify-notifier .ajs-message.ajs-success { background: var(--x-success-bg); color: var(--x-success); text-shadow: none; }
+.alertify-notifier .ajs-message.ajs-warning { background: var(--x-warning-bg); color: var(--x-warning); }
+.alertify-notifier .ajs-message.ajs-error { background: var(--x-danger-bg); color: var(--x-danger); text-shadow: none; }
+
+/* notifIt.css se carga después de esta capa: body aporta especificidad sin
+   impedir que una configuración explícita del plugin cambie sus colores. */
+body #ui_notifIt {
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius-sm);
+  box-shadow: var(--x-shadow);
+  max-width: calc(100vw - 20px);
+}
+body #ui_notifIt.default { background: var(--x-surface); color: var(--x-text); }
+body #ui_notifIt.success { background: var(--x-success-bg); color: var(--x-success); }
+body #ui_notifIt.warning { background: var(--x-warning-bg); color: var(--x-warning); }
+body #ui_notifIt.error,
+body #ui_notifIt.danger { background: var(--x-danger-bg); color: var(--x-danger); }
+body #ui_notifIt.info { background: var(--x-info-bg); color: var(--x-info-text); }
+body #ui_notifIt #notifIt_close { color: inherit; }
+
+body .notifit_confirm_bg,
+body .notifit_prompt_bg { background: rgba(5, 10, 20, .72); z-index: 1999; }
+body .notifit_confirm,
+body .notifit_prompt {
+  background: var(--x-surface);
+  border-color: var(--x-border);
+  border-radius: var(--x-radius);
+  color: var(--x-text);
+  z-index: 2000;
+}
+body .notifit_prompt_message { color: var(--x-text); }
+body .notifit_prompt_input { background: var(--x-surface-2); border-color: var(--x-border); color: var(--x-text); }
+body .notifit_confirm_accept,
+body .notifit_prompt_accept { background: var(--x-action); color: #fff; }
+body .notifit_confirm_cancel,
+body .notifit_prompt_cancel { background: var(--x-action-danger); color: #fff; }
+body .notifit_confirm_accept:hover,
+body .notifit_prompt_accept:hover { background: var(--x-action-hover); }
+body .notifit_confirm_cancel:hover,
+body .notifit_prompt_cancel:hover { background: var(--x-action-danger); filter: brightness(.9); }
 
 /* ====================================================================== */
 /* 11. Tablas                                                             */
@@ -797,7 +984,511 @@ img.user-thumb.thumb-450 {
 }
 
 /* ====================================================================== */
-/* 13. Móvil                                                              */
+/* 13. Componentes reales del chat v4                                    */
+/* ====================================================================== */
+
+/* Portada y campos compartidos por la entrada y los modales. */
+.login-shell {
+  width: 360px;
+  max-width: 100%;
+}
+
+.log-false {
+  color: var(--x-text);
+  padding-top: 64px;
+}
+
+.portada_top {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: 18px;
+  box-shadow: var(--x-shadow);
+  color: var(--x-text);
+  overflow: hidden;
+  padding: 28px 24px 22px;
+  text-align: center;
+}
+
+.login-mark {
+  align-items: center;
+  background: var(--x-brand-soft);
+  border-radius: 16px;
+  color: var(--x-brand);
+  display: inline-flex;
+  font-size: 26px;
+  height: 52px;
+  justify-content: center;
+  margin-bottom: 8px;
+  width: 52px;
+}
+
+.portada_top h1 {
+  font-size: 23px;
+  margin: 6px 0;
+}
+
+.login-subtitle {
+  color: var(--x-text-soft);
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+
+.portada_top .footer {
+  border-color: var(--x-border);
+  color: var(--x-text-soft);
+  font-size: 12px;
+  margin-top: 22px;
+  padding: 14px 0 0;
+}
+
+.cc-window {
+  border: 1px solid var(--x-border);
+  box-shadow: var(--x-shadow);
+}
+
+.input-group-addon {
+  background: var(--x-surface-2);
+  border-color: var(--x-border);
+  color: var(--x-text-soft);
+}
+
+.form-control[disabled],
+.form-control[readonly],
+fieldset[disabled] .form-control {
+  background: var(--x-surface-2);
+  color: var(--x-text-soft);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--x-brand) !important;
+  outline-offset: 2px;
+}
+
+.navbar .caret {
+  color: currentColor !important;
+}
+
+/* Área de conversaciones, lista y perfil: sus colores en v4 eran fijos. */
+.header-start,
+.footer-start {
+  background: var(--x-surface);
+  color: var(--x-text);
+}
+
+.header-start {
+  border-bottom: 1px solid var(--x-border);
+}
+
+.header-privados li.active::after {
+  border-bottom-color: var(--x-brand);
+}
+
+.header-privados li.active > img {
+  border-color: var(--x-brand);
+}
+
+.header-privados img {
+  background: var(--x-surface-2);
+}
+
+#zone-boddy {
+  background: var(--x-chat-bg);
+  color: var(--x-text);
+  padding-left: 8px;
+  padding-top: 10px;
+  scrollbar-color: var(--x-border) transparent;
+}
+
+.user-list,
+.view-profile {
+  background: var(--x-surface);
+  border-left: 1px solid var(--x-border);
+  border-radius: 0;
+  color: var(--x-text);
+}
+
+.view-profile .avatar {
+  background: var(--x-surface-2);
+}
+
+.view-profile small,
+.user-list small,
+.data-content {
+  color: var(--x-text-soft);
+}
+
+.data-content .time { color: var(--x-text-muted); }
+.data-content .data-img { background: var(--x-surface-2); border-color: var(--x-border); }
+.status-1 { background: var(--x-success); }
+.status-2 { background: var(--x-text-muted); }
+.status-3 { background: var(--x-danger); }
+
+.user-list div.user {
+  border-color: var(--x-border);
+  padding: 9px 10px;
+}
+
+.user-list div.user:hover,
+.user-list div.user:focus-within {
+  background: var(--x-chat-hover);
+}
+
+#zone-boddy div.app-item {
+  border-radius: var(--x-radius-sm);
+  padding: 7px 9px;
+}
+
+#zone-boddy div.app-item[user]:hover {
+  background: var(--x-chat-hover);
+}
+
+#zone-boddy .app-item-msg {
+  line-height: 1.5;
+  margin-left: 52px;
+  overflow-wrap: anywhere;
+}
+
+#zone-boddy .app-item-avatar img {
+  background: var(--x-surface-2);
+  object-fit: cover;
+}
+
+/* El avatar distribuido con la app tiene trazos oscuros y transparencia. */
+img[src*="/avatars/"][src$="/default.png"],
+.user-list img[src*="/avatars/"][src$="/default.png"],
+#zone-boddy .app-item-avatar img[src*="/avatars/"][src$="/default.png"] {
+  background: var(--x-avatar-fallback);
+}
+
+/* El archivo por defecto mide sólo 18px: no ampliarlo a 300px en el perfil. */
+.view-profile .avatar-image[avatar="default.png"],
+.view-profile .avatar-image[avatar="-"] {
+  align-items: center;
+  background-color: var(--x-brand-soft);
+  background-image: none !important;
+  display: flex;
+  justify-content: center;
+}
+
+.view-profile .avatar-image[avatar="default.png"]::before,
+.view-profile .avatar-image[avatar="-"]::before {
+  color: var(--x-brand);
+  content: "\eff2";
+  font-family: IcoFont;
+  font-size: 96px;
+}
+
+.app-item-msg nick {
+  font-weight: 700;
+}
+
+.app-item-msg time {
+  color: var(--x-text-muted);
+  font-size: 11px;
+  padding-left: 7px;
+}
+
+.xc-message-text {
+  color: var(--x-message-light, var(--x-text));
+}
+
+.tx-gray,
+.system,
+#float-mnu div {
+  color: var(--x-text-soft);
+}
+
+#float-mnu {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-sm);
+  padding: 8px;
+}
+
+#float-mnu div {
+  clear: both;
+  float: none;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.topic2 {
+  background: var(--x-brand-soft);
+  border: 0;
+  border-left: 4px solid var(--x-brand);
+  border-radius: var(--x-radius-sm);
+  box-shadow: none;
+  color: var(--x-text);
+  font-family: var(--x-font);
+  font-weight: 500;
+  padding: 10px 12px;
+}
+
+/* Los rangos y menciones conservan sus colores, pero con contraste en
+   ambos temas. No se alteran las clases ni el valor enviado al servidor. */
+.stt1 { color: var(--x-rank-1); }
+.stt2 { color: var(--x-rank-2); }
+.stt3 { color: var(--x-rank-3); }
+.stt4 { color: var(--x-rank-4); }
+.stt5 { color: var(--x-rank-5); }
+.stt6 { color: var(--x-rank-6); }
+.stt7 { color: var(--x-rank-7); }
+.stt8 { color: var(--x-rank-8); }
+.stt9 { color: var(--x-rank-9); }
+.stt10 { color: var(--x-rank-10); }
+.stt11 { color: var(--x-rank-11); }
+.stt12 { color: var(--x-rank-12); }
+.stt13 { color: var(--x-rank-13); }
+.stt14 { color: var(--x-rank-14); }
+.stt15 { color: var(--x-rank-15); }
+.stt16 { color: var(--x-rank-16); }
+.stt17 { color: var(--x-rank-17); }
+
+.tx0, .tx1 { color: var(--x-text); }
+.tx2, .tx3 { color: var(--x-text-soft); }
+.tx4, .tx5 { color: var(--x-rank-16); }
+.tx6, .tx7 { color: var(--x-rank-4); }
+.tx8, .tx9 { color: var(--x-rank-2); }
+
+.badge { background: var(--x-surface-2); color: var(--x-text-soft); }
+.badge.bg11 { background: #3b3bbd; color: #fff; }
+.badge.bg12 { background: #263e9a; color: #fff; }
+.badge.bg13 { background: #943177; color: #fff; }
+.badge.bg14 { background: #ab3731; color: #fff; }
+.badge.bg15 { background: #25354c; color: #fff; }
+.badge.bg16 { background: #b42318; color: #fff; }
+span.send { color: var(--x-brand); }
+
+/* La barra conserva las alturas de la v4 para no tapar el último mensaje. */
+.footer-start {
+  border-top: 1px solid var(--x-border);
+  padding: 6px 8px;
+}
+
+.footer-start .navbar-nav {
+  margin-bottom: 4px;
+}
+
+.footer-start .btn-sm {
+  font-size: 12px;
+  line-height: 18px;
+  padding: 4px 10px;
+}
+
+.footer-start #tx-mess {
+  background: var(--x-surface-2);
+  border-color: var(--x-border);
+  border-radius: var(--x-radius-pill) 0 0 var(--x-radius-pill) !important;
+  height: 34px;
+}
+
+.footer-start #tx-mess:focus {
+  border-color: var(--x-brand);
+}
+
+.footer-start .xc-send {
+  background: var(--x-action);
+  border: 1px solid var(--x-action);
+  border-radius: 0 var(--x-radius-pill) var(--x-radius-pill) 0;
+  color: #fff;
+  height: 34px;
+  padding: 5px 15px;
+}
+
+.footer-start .xc-send:hover,
+.footer-start .xc-send:focus {
+  background: var(--x-action-hover);
+  border-color: var(--x-action-hover);
+  color: #fff;
+}
+
+.footer-start .emojis,
+.footer-start .emoticons,
+.footer-start .stickers,
+.footer-start .rating,
+.footer-start .adjuntos {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+/* Menús generados por la v4, incluidos sus elementos de último nivel. */
+.dropdown-widget,
+.notifications,
+.mensajes,
+.sol-amigos {
+  background: var(--x-surface);
+  color: var(--x-text);
+}
+
+.notifications > li,
+.notifications > li:last-child,
+.mensajes > li,
+.mensajes > li:last-child,
+.sol-amigos > li,
+.sol-amigos > li:last-child {
+  background: var(--x-surface);
+  border-color: var(--x-border);
+  color: var(--x-text);
+}
+
+.notifications > li:hover,
+.mensajes > li:hover,
+.sol-amigos > li:hover {
+  background: var(--x-chat-hover);
+}
+
+.notifications > li > .information > p,
+.mensajes > li > .info-sms > p,
+.sol-amigos > li > .info-sol-amigos > p,
+.notifications > li > .information > span > time,
+.mensajes > li > .info-sms > span > time,
+.sol-amigos > li > .info-sol-amigos > span > time {
+  color: var(--x-text-soft);
+}
+
+.dropdown-user-opcion > li > a {
+  color: var(--x-text) !important;
+}
+
+.dropdown-user-opcion > li > a:hover,
+.dropdown-user-opcion > li > a:focus {
+  background: var(--x-brand-soft) !important;
+  color: var(--x-brand) !important;
+}
+
+.div-separator-buscar {
+  border-color: var(--x-border);
+}
+
+/* Avisos, ventanas emergentes y diálogos del chat. */
+.alert-info,
+.alert-info .alert-link {
+  background: var(--x-info-bg);
+  color: var(--x-info-text);
+  border-color: var(--x-border);
+}
+
+.alert-success { background: var(--x-success-bg); color: var(--x-success); }
+.alert-warning { background: var(--x-warning-bg); color: var(--x-warning); }
+.alert-danger { background: var(--x-danger-bg); color: var(--x-danger); }
+
+.popover,
+.popover-title,
+.popover-content,
+.jconfirm.jconfirm-white .jconfirm-box,
+.jconfirm.jconfirm-light .jconfirm-box {
+  background: var(--x-surface);
+  border-color: var(--x-border);
+  color: var(--x-text);
+}
+
+.popover-title { background: var(--x-surface-2); }
+.popover.top > .arrow::after { border-top-color: var(--x-surface); }
+.popover.bottom > .arrow::after { border-bottom-color: var(--x-surface); }
+.popover.left > .arrow::after { border-left-color: var(--x-surface); }
+.popover.right > .arrow::after { border-right-color: var(--x-surface); }
+
+/* El cliente usa por defecto la variante supervan de jquery-confirm. */
+.jconfirm.jconfirm-supervan .jconfirm-bg { background: rgba(5, 10, 20, .72); }
+.jconfirm.jconfirm-supervan .jconfirm-box {
+  background: var(--x-surface);
+  border: 1px solid var(--x-border);
+  border-radius: var(--x-radius);
+  box-shadow: var(--x-shadow-lg);
+  color: var(--x-text);
+}
+.jconfirm.jconfirm-supervan .jconfirm-box div.jconfirm-title-c {
+  color: var(--x-text);
+  font-family: var(--x-font-display);
+  font-size: 20px;
+  text-align: left;
+}
+.jconfirm.jconfirm-supervan .jconfirm-box div.jconfirm-title-c > * { padding-bottom: 12px; }
+.jconfirm.jconfirm-supervan .jconfirm-box div.jconfirm-content { color: var(--x-text); text-align: left; }
+.jconfirm.jconfirm-supervan .jconfirm-box .jconfirm-buttons { text-align: right; }
+.jconfirm.jconfirm-supervan .jconfirm-box .jconfirm-buttons button {
+  background: var(--x-action);
+  border-radius: var(--x-radius-sm);
+  color: #fff;
+}
+.jconfirm.jconfirm-supervan .jconfirm-box .jconfirm-buttons button:hover { background: var(--x-action-hover); }
+.jconfirm.jconfirm-supervan .jconfirm-box div.jconfirm-closeIcon { color: var(--x-text-soft); }
+.jconfirm.jconfirm-light .jconfirm-box .jconfirm-buttons button.btn-default,
+.jconfirm.jconfirm-white .jconfirm-box .jconfirm-buttons button.btn-default {
+  background: var(--x-surface-2);
+  color: var(--x-text);
+}
+
+code {
+  background: var(--x-surface-2);
+  color: var(--x-brand);
+}
+
+@media (max-width: 420px) {
+  /* Los avisos largos pueden ocupar más de una línea en pantallas pequeñas. */
+  body #ui_notifIt {
+    align-items: center;
+    display: flex;
+    height: auto !important;
+    justify-content: center;
+    min-height: 60px;
+    padding: 12px 24px;
+  }
+  body #ui_notifIt p { line-height: 1.4 !important; }
+}
+
+@media (max-width: 767px) {
+  .log-false { padding-top: 38px; }
+
+  .view-profile { max-width: 100%; }
+  .view-profile .thumb { height: 100vw; max-height: 350px; }
+
+  .navbar-nav .open .dropdown-menu:not(.dropup-m),
+  .navbar-nav .open .dropdown-menu.dropup-m {
+    background: var(--x-surface);
+    border-color: var(--x-border);
+  }
+
+  .footer-start .dropdown-menu.dropup-m {
+    max-width: calc(100vw - 24px);
+    min-width: 0;
+  }
+
+  .footer-start .btn-sm { padding-left: 8px; padding-right: 8px; }
+}
+
+@media (max-width: 767px) {
+  /* La barra debe ocupar una sola línea: las zonas fijas empiezan a 52px.
+     El nombre puede reducirse para dejar visibles las acciones de la derecha. */
+  .navbar.navbar-default { height: 52px; }
+  .navbar.navbar-default #mynavbar {
+    align-items: center;
+    display: flex;
+    height: 52px;
+    padding: 0 6px;
+  }
+  .navbar.navbar-default #mynavbar::before,
+  .navbar.navbar-default #mynavbar::after { display: none; }
+  .navbar.navbar-default .navbar-brand { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
+  .navbar.navbar-default .navbar-brand i { flex: 0 0 auto; }
+  .navbar.navbar-default .navbar-brand site {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .navbar.navbar-default #mynavbar > .pull-right { flex: 0 0 auto; margin-left: auto; }
+  .navbar.navbar-default .navbar-nav { margin: 0; white-space: nowrap; }
+  .navbar.navbar-default .navbar-nav > li { display: inline-block; vertical-align: top; }
+  .navbar.navbar-default .navbar-nav > li > a { height: 52px; padding: 0 4px; }
+  #mynick { display: none; }
+  #main-z { margin-right: 0; }
+}
+
+/* ====================================================================== */
+/* 14. Móvil                                                              */
 /* ====================================================================== */
 
 @media (max-width: 767px) {
@@ -836,7 +1527,7 @@ img.user-thumb.thumb-450 {
 }
 
 /* ====================================================================== */
-/* 14. Impresión                                                          */
+/* 15. Impresión                                                          */
 /* ====================================================================== */
 
 @media print {

@@ -110,6 +110,16 @@
         };
         // Extend with new params
         $.extend(defaults, config);
+        // El ancho debe caber en la ventana antes de calcular las posiciones
+        // de entrada: el valor predeterminado de 400px recortaba avisos móviles.
+        if (defaults.width > 0) {
+            defaults.width = Number(defaults.width);
+        } else if (defaults.width === "all") {
+            defaults.width = screen.width - 60;
+        } else {
+            defaults.width = 400;
+        }
+        defaults.width = Math.max(1, Math.min(defaults.width, mid * 2 - 20));
         // Animation config
         // ** Maybe create an external js with only animations for easier customizing? **
         defaults.animations = {}
@@ -277,14 +287,7 @@
         if (typeof defaults.callback !== 'function') {
             defaults.callback = null;
         }
-        // Width & Height
-        if (defaults.width > 0) {
-            defaults.width = defaults.width;
-        } else if (defaults.width === "all") {
-            defaults.width = screen.width - 60;
-        } else {
-            defaults.width = 400;
-        }
+        // Height
         if (defaults.height > 100 || defaults.height < 0) {
             defaults.height = 60;
         }

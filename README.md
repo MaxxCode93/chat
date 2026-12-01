@@ -134,6 +134,20 @@ Las tablas de la base de datos mantienen sus nombres originales.
 
 ---
 
+## Apariencia
+
+El botón de la barra alterna entre tema automático, claro y oscuro. En modo
+automático se sigue la preferencia del sistema; la selección se guarda en el
+navegador y también se aplica al panel de administración. El botón del panel
+permite cambiarla sin volver al chat.
+
+Los colores personalizados de los mensajes se conservan al enviarlos. Para
+pintarlos, el cliente aclara u oscurece sólo los que no tienen suficiente
+contraste con el fondo; el negro predeterminado usa el texto normal del tema.
+No se cambian los mensajes guardados ni el formato del protocolo.
+
+---
+
 ## Pruebas
 
 ```bash
@@ -148,7 +162,9 @@ php tests/gateway_test.php         # gateway con mysqli simulado
 php tests/admin_test.php           # permisos y acciones del panel
 php tests/auth_network_test.php    # IP, GeoIP opcional y comandos
 php tests/installer_test.php       # pruebas locales del instalador
+php tests/theme_test.php           # paletas, contraste y cobertura del tema
 node tests/ajax_protocol_test.js   # serialización del cliente
+node tests/message_colors_test.js  # contraste de colores personalizados
 ```
 
 Para probar la instalación y el chat con MySQL real, define
@@ -163,6 +179,20 @@ python3 tests/install_e2e_test.py
 Las pruebas crean y eliminan únicamente sus propias bases de nombre aleatorio;
 no utilizan la base configurada para el sitio. La prueba HTTP necesita PHP CLI
 con `mysqli` y Python 3, y admite `XC_PHP_BIN` si `php` no está en el PATH.
+
+### Prueba opcional en navegador
+
+`tests/theme_browser_test.js` requiere Node.js, `playwright-core` y Chromium.
+Define `XC_UI_URL` (URL de la instalación terminada en `/`), `XC_UI_USER` y
+`XC_UI_PASS` para una **cuenta administradora de prueba**. Si Chromium no está
+en la ruta habitual de Playwright, indica su ejecutable con
+`XC_BROWSER_EXECUTABLE`. Ejecuta `node tests/theme_browser_test.js`.
+
+Esta prueba inicia sesión, envía mensajes públicos y abre el panel; úsala
+**sólo en una instalación de pruebas**, no en la sala de producción. Comprueba
+los tres modos, cambios del sistema, contraste, avisos, menús, perfil y tamaños
+de escritorio y móvil (con interacción táctil emulada). Estas dependencias son
+sólo para pruebas, no para el sitio.
 
 ---
 

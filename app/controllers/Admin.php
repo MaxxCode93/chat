@@ -48,6 +48,13 @@ function admin_layout(string $titulo, string $contenido): void
     $nick = htmlspecialchars((string) ($_SESSION['user_data']['user_nick'] ?? ''), ENT_QUOTES, 'UTF-8');
     $base = htmlspecialchars(XC_BASE, ENT_QUOTES, 'UTF-8');
     $csrf = htmlspecialchars(xc_csrf_token(), ENT_QUOTES, 'UTF-8');
+    $temaCss = htmlspecialchars(xc_asset('css/v5/theme.css'), ENT_QUOTES, 'UTF-8');
+    $temaJs = htmlspecialchars(xc_asset('js/theme.js'), ENT_QUOTES, 'UTF-8');
+    $seccion = (string) ($_GET['ruta'] ?? '');
+    $seccion = in_array($seccion, ['usuarios', 'sistema'], true) ? $seccion : '';
+    $navResumen = $seccion === '' ? ' class="on" aria-current="page"' : '';
+    $navUsuarios = $seccion === 'usuarios' ? ' class="on" aria-current="page"' : '';
+    $navSistema = $seccion === 'sistema' ? ' class="on" aria-current="page"' : '';
 
     echo <<<HTML
 <!DOCTYPE html>
@@ -56,11 +63,20 @@ function admin_layout(string $titulo, string $contenido): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{$titulo} — CyberOne</title>
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem('xc-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* Si no hay almacenamiento, se usa el tema del sistema. */ }
+})();
+</script>
 <link rel="shortcut icon" type="image/png" href="{$base}/assets/img/favicon.png">
 <link rel="stylesheet" href="{$base}/assets/plugins/icofont/icofont.min.css">
 <link rel="stylesheet" href="{$base}/assets/css/bootstrap.min.css">
 <link rel="stylesheet" href="{$base}/assets/fonts/open_sans/open-sans.css">
-<link rel="stylesheet" href="{$base}/assets/css/v5/theme.css">
+<link rel="stylesheet" href="{$temaCss}">
+<script defer src="{$temaJs}"></script>
 <style>
   body { padding-bottom: 40px; }
   .adm-wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px; }
@@ -71,7 +87,8 @@ function admin_layout(string $titulo, string $contenido): void
   .adm-nav a { padding:8px 14px; border-radius:var(--x-radius-sm); color:var(--x-text-soft);
                font-weight:500; font-size:14px; }
   .adm-nav a:hover { background:var(--x-surface-2); color:var(--x-brand); }
-  .adm-nav a.on { background:var(--x-brand); color:#fff; }
+  .adm-nav a.on { background:var(--x-action); color:#fff; }
+  .adm-wrap .x-card { overflow-x:auto; }
   .adm-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
                gap:16px; margin-bottom:24px; }
   .adm-stat .n { font-size:28px; font-weight:700; line-height:1.1; }
@@ -99,13 +116,14 @@ function admin_layout(string $titulo, string $contenido): void
   <div class="adm-top">
     <h1><i class="icofont-dashboard-web"></i> Panel de administración</h1>
     <span class="x-muted">{$nick}</span>
+    <button type="button" id="xc-theme-toggle" class="btn btn-default btn-sm xc-theme-toggle" title="Cambiar tema" aria-label="Cambiar tema"><i class="icofont-ui-theme" aria-hidden="true"></i> Tema</button>
     <a class="btn btn-default btn-sm" href="{$base}/">Volver al chat</a>
   </div>
 
-  <nav class="adm-nav">
-    <a href="{$base}/panel" class="on">Resumen</a>
-    <a href="{$base}/panel/usuarios">Usuarios</a>
-    <a href="{$base}/panel/sistema">Sistema</a>
+  <nav class="adm-nav" aria-label="Secciones del panel">
+    <a href="{$base}/panel"{$navResumen}>Resumen</a>
+    <a href="{$base}/panel/usuarios"{$navUsuarios}>Usuarios</a>
+    <a href="{$base}/panel/sistema"{$navSistema}>Sistema</a>
   </nav>
 
   <form id="adm-csrf-holder" style="display:none">
