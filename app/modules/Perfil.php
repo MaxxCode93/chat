@@ -74,7 +74,19 @@ $ret['exe'][]="alertas|chk_email";
 function chgpassw()
 { global $db,$POST,$POST_RAW,$ret;
 if (is_array($POST)) extract($POST);
-$myself = $_SESSION['user_data']['id']; $actual = $_SESSION['user_data']['user_passw'];
+$myself = (int) $_SESSION['user_data']['id'];
+// La clave pudo cambiarse desde un enlace de recuperación en otra pestaña.
+// Verificar siempre la versión actual de la base, no una copia de la sesión.
+$stmtActual = $db->prepare('SELECT user_passw FROM users WHERE id=? LIMIT 1');
+$actualRow = null;
+if ($stmtActual) {
+    $stmtActual->bind_param('i', $myself);
+    $actualResult = $stmtActual->execute() ? $stmtActual->get_result() : false;
+    $actualRow = $actualResult ? $actualResult->fetch_array(MYSQLI_ASSOC) : null;
+    $stmtActual->close();
+}
+if (!$actualRow) { $ret['exe'][] = 'myalert|Disculpe ha ocurrido un error'; return; }
+$actual = (string) $actualRow['user_passw'];
 // Las contraseñas no se comparan ni se hashean en su forma escapada para SQL.
 $primera = isset($POST_RAW['changePass1']) && is_string($POST_RAW['changePass1']) ? $POST_RAW['changePass1'] : (string) ($changePass1 ?? '');
 $segunda = isset($POST_RAW['changePass2']) && is_string($POST_RAW['changePass2']) ? $POST_RAW['changePass2'] : (string) ($changePass2 ?? '');

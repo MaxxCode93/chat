@@ -3,43 +3,19 @@ require_once __DIR__ . '/../bootstrap.php';
 
 function code(string $code): void
 {
-    require_once XC_ROOT . '/app/config/database.php'; 
-    $msg='';
-    if($code !== '')
-    { 
-    
-
-    	$c="SELECT id FROM users WHERE code=:code";
-    	$query = $conn->prepare($c);
-        $query->bindParam(':code', $code, PDO::PARAM_STR);
-        $query->execute();
-        $num = $query->rowCount();
-    if($num > 0){
-        $count="SELECT id FROM users WHERE code=:code and estatus='0'";
-        $query1 = $conn->prepare($count);
-        $query1->bindParam(':code', $code, PDO::PARAM_STR);
-        $query1->execute();
-    	$num1 = $query1->rowCount();
-    if($num1 == 1){
-    	$estatus = "1";
-        $update = "UPDATE users SET estatus=:estatus WHERE code=:code";
-        $query2 = $conn->prepare($update);
-        $query2->bindParam(':estatus', $estatus, PDO::PARAM_INT);
-        $query2->bindParam(':code', $code, PDO::PARAM_STR);
-        $query2->execute();
-        $msg="Tu cuenta ha sido activada!";	
+    require_once XC_ROOT . '/app/config/config.php';
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    $msg = 'El enlace no es válido o ya fue utilizado. Solicita uno nuevo.';
+    // Los códigos de registro y reenvío son aleatorios y de un solo uso.
+    if (preg_match('/\A[0-9a-f]{32}\z/', $code)) {
+        $empty = '';
+        $stmt = $db->prepare('UPDATE users SET estatus=1, code=? WHERE BINARY code=? AND estatus=0 LIMIT 1');
+        if ($stmt) {
+            $stmt->bind_param('ss', $empty, $code);
+            if ($stmt->execute() && $stmt->affected_rows === 1) $msg = 'Tu cuenta ha sido activada!';
+            $stmt->close();
         }
-    else
-        {
-    	$msg ="Tu cuenta ya fue activada anteriormente, no necesitas volver hacerlo!";
-        }
-
-        }
-    else
-        {
-    	$msg ="El codigo es incorrecto!";
-        }
-
     }
 
     ?>
@@ -48,6 +24,7 @@ function code(string $code): void
     <head>
     <title>CyberOne - Activacion de Cuenta</title>
     		<meta charset="utf-8">
+            <meta name="referrer" content="no-referrer">
     		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
     		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
 

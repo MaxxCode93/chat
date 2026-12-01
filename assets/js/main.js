@@ -1689,7 +1689,7 @@ function log_error(w) {
 }
 
 function rpass_error(w) {
-    var mot = ['Upss, e-mail incorrecto.','Cuenta pendiente de activacion!',''];
+    var mot = ['Upss, e-mail incorrecto.','Cuenta pendiente de activacion!','No se pudo enviar el correo. Intentelo de nuevo mas tarde.'];
     var self = $('.form_rpass');
     var err = self.find('.alert.alert-danger');
     var _submit = self.find('button[type="submit"]');
@@ -1699,7 +1699,7 @@ function rpass_error(w) {
 }
 
 function rcode_error(w) {
-    var mot = ['Upss, e-mail incorrecto.','Su cuenta ya esta activada!',''];
+    var mot = ['Upss, e-mail incorrecto.','Su cuenta ya esta activada!','No se pudo enviar el correo. Intentelo de nuevo mas tarde.'];
     var self = $('.form_rcode');
     var err = self.find('.alert.alert-danger');
     var _submit = self.find('button[type="submit"]');

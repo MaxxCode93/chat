@@ -80,6 +80,27 @@ php install/check.php
 
 Debe terminar con `0 fallos`.
 
+### 5. Correo de activación y recuperación
+
+Configura el SMTP en el panel y, para una instalación pública, define la URL
+completa del sitio en `app/config/config.local.php` (incluida su subcarpeta):
+
+```php
+define('XC_PUBLIC_URL', 'https://ejemplo.com/chat');
+```
+
+También se puede usar la variable de entorno `XC_PUBLIC_URL`. En `localhost`,
+`127.0.0.1` o `[::1]` se detecta automáticamente. Para otros hosts es obligatoria:
+el servidor no utiliza la cabecera `Host` recibida para construir enlaces de
+cuenta. Los enlaces usan `index.php/…` y requieren soporte de `PATH_INFO`.
+
+La recuperación envía un enlace de un solo uso, válido una hora, que permite
+elegir una nueva contraseña. Los antiguos enlaces de recuperación por ID ya no
+son válidos: hay que solicitar uno nuevo. Las cuentas pendientes con códigos de
+activación antiguos que no sean de 32 caracteres hexadecimales deben pedir el
+reenvío. Cambiar la contraseña no cierra automáticamente otras sesiones ya
+abiertas.
+
 ---
 
 ## Estructura
@@ -106,7 +127,7 @@ Detalle completo en [`docs/ESTRUCTURA.md`](docs/ESTRUCTURA.md).
 | `/` | Portada / chat |
 | `POST /gateway` | Endpoint del chat (AJAX del cliente) |
 | `/activar/{code}` | Activación de cuenta |
-| `/recuperar/{id}` | Recuperar contraseña |
+| `GET/POST /recuperar/{token}` | Elegir una nueva contraseña |
 | `/verificar-correo/{id}` | Confirmar cambio de email |
 | `/descargar/archivo/{u}/{f}` | Descargar archivo compartido |
 | `/descargar/audio/{f}` | Descargar nota de voz |
@@ -154,15 +175,6 @@ No se cambian los mensajes guardados ni el formato del protocolo.
 
 ---
 
-## Limitaciones conocidas
-
-La activación por correo y la confirmación de recuperación tienen fallos
-preexistentes en la URL generada y en las consultas del servidor. El registro
-sin activación por correo está probado, pero el ciclo completo por correo
-necesita una reparación independiente.
-
----
-
 ## Pruebas
 
 ```bash
@@ -179,6 +191,7 @@ php tests/auth_network_test.php    # IP, GeoIP opcional y comandos
 php tests/installer_test.php       # pruebas locales del instalador
 php tests/theme_test.php           # paletas, contraste y cobertura del tema
 php tests/landing_start_test.php   # datos reales y vacíos de la portada
+php tests/account_links_test.php    # enlaces de cuenta y tokens seguros
 node tests/ajax_protocol_test.js   # serialización y cola del cliente
 node tests/message_colors_test.js  # contraste de colores personalizados
 ```
@@ -190,11 +203,13 @@ una **cuenta de pruebas** con permiso de crear y eliminar bases, y ejecuta:
 ```bash
 php tests/installer_test.php
 python3 tests/install_e2e_test.py
+python3 tests/account_mail_e2e_test.py
 ```
 
 Las pruebas crean y eliminan únicamente sus propias bases de nombre aleatorio;
-no utilizan la base configurada para el sitio. La prueba HTTP necesita PHP CLI
-con `mysqli` y Python 3, y admite `XC_PHP_BIN` si `php` no está en el PATH.
+no utilizan la base configurada para el sitio. Las pruebas HTTP necesitan PHP
+CLI con `mysqli` y Python 3, y admiten `XC_PHP_BIN` si `php` no está en el PATH.
+La de correo utiliza un SMTP local simulado y no envía mensajes reales.
 
 ### Pruebas opcionales en navegador
 

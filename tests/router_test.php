@@ -7,6 +7,7 @@ $routes = [
     'POST /gateway/{any}'             => ['ChatGateway', 'handle'],
     'GET  /activar/{code}'            => ['AuthActivate', 'code'],
     'GET  /recuperar/{id}'            => ['AuthRecover', 'id'],
+    'POST /recuperar/{id}'            => ['AuthRecover', 'id'],
     'GET  /descargar/archivo/{u}/{f}' => ['FileDownload', 'download'],
     'GET  /descargar/audio/{f}'       => ['VoiceDownload', 'download'],
     'GET  /avatar/{src}/{thumb}'      => ['AvatarServe', 'serve'],
@@ -26,6 +27,7 @@ t($r,'POST','/gateway','ChatGateway',[],'gateway');
 t($r,'POST','/gateway/extra','ChatGateway',['extra'],'gateway con sufijo');
 t($r,'GET','/activar/ABC123','AuthActivate',['ABC123'],'activación');
 t($r,'GET','/recuperar/42','AuthRecover',['42'],'recuperar');
+t($r,'POST','/recuperar/abc123','AuthRecover',['abc123'],'confirmar recuperación');
 t($r,'GET','/descargar/archivo/8/informe.pdf','FileDownload',['8','informe.pdf'],'descarga archivo');
 t($r,'GET','/descargar/audio/admin-abc.wav','VoiceDownload',['admin-abc.wav'],'descarga audio');
 t($r,'GET','/avatar/0/foto.png','AvatarServe',['0','foto.png'],'avatar');
