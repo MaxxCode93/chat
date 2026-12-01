@@ -1,116 +1,131 @@
 <?php
 namespace Server\Modules;
 
-// +------------------------------------------------------------------+
-// | Módulo: Recuperacion
-// | Extraído de app/controllers/ChatGateway.php sin cambios de lógica.
-// | Los métodos siguen leyendo $db, $ret, $POST y $now del ámbito
-// | global porque así estaba y el comportamiento no debe cambiar.
-// +------------------------------------------------------------------+
-
+/** Solicitudes de recuperación y reenvío de activación por correo. */
 trait Recuperacion
 {
-function rpass(){ 
-global $db,$POST,$ret; 
-if (is_array($POST)) extract($POST);
-require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
-$site_name= getvar('site_name');
-$config = $db->query("SELECT * FROM config");
-// La tabla config puede estar vacía (base creada sin pasar por el
-// instalador). fetch_array() devuelve false y leer una clave sobre false es
-// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
-$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
-$host = $fetchconfig['smtp_host'] ?? '';
-$username = $fetchconfig['smtp_user'] ?? '';
-$password = $fetchconfig['smtp_pass'] ?? '';
-$port = $fetchconfig['smtp_port'] ?? 25;
-$secure = $fetchconfig['smtp_secure'] ?? '';
-$config_id = $db->query("SELECT * FROM users WHERE user_email='".$email_us."'");
+    private function xcAccountConfig(): array
+    {
+        global $db;
+        $result = $db->query('SELECT * FROM config');
+        return ($result ? $result->fetch_array(MYSQLI_ASSOC) : null) ?: [];
+    }
 
-// Igual que en rcode: se comprueba la existencia ANTES de leer la fila.
-if (!$config_id || $config_id->num_rows == 0) { $ret['exe'][]="rpass_error|0";
-return; }
+    private function xcAccountUser(string $email): ?array
+    {
+        global $db;
+        $stmt = $db->prepare('SELECT id, user_email, estatus, code FROM users WHERE user_email=? LIMIT 1');
+        if (!$stmt) return null;
+        $stmt->bind_param('s', $email);
+        $ok = $stmt->execute();
+        $result = $ok ? $stmt->get_result() : false;
+        $row = $result ? $result->fetch_array(MYSQLI_ASSOC) : null;
+        $stmt->close();
+        return is_array($row) ? $row : null;
+    }
 
-$fetchconfig_id = $config_id->fetch_array(MYSQLI_ASSOC);
-$id_us = $fetchconfig_id['id'];
-$estatus = $fetchconfig_id['estatus']; 
-if ($estatus==0){ $ret['exe'][]="rpass_error|1"; 
-return; } 
-$query2_code = $db->query("UPDATE users SET code='1' WHERE user_email='".$email_us."'");
-// Selecciona plantilla
-$query1 = $db->query("SELECT * FROM mail_templates WHERE name='recover_pass_link'");
-$fetchcode= $query1->fetch_array(MYSQLI_ASSOC);
-$code = $fetchcode['code'];
-$to = $email_us;
-$subject = "Verificacion de cambio de clave";
-$site_url = $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'];
-$site_url = xc_url('recuperar/');
-$site_url = preg_replace('/server.php/', '', $site_url);
-if (!empty($_SERVER['HTTPS'])) {
-    $site_url = 'https://' . $site_url;
-} else {
-    $site_url = 'http://' . $site_url;
-}
-$link =$site_url.$id_us;
-// $body era un string y $body->html no existe: lo que se enviaba era null.
-$body = $code;
-$body = str_replace('{var_site_name}', $site_name, $body);
-$body = str_replace('{var_confirm_link}', $link, $body);
-Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name);
- if ($db) $ret['exe'][] = "signup|2";
-  }
+    private function xcAccountTemplate(string $name): string
+    {
+        global $db;
+        $stmt = $db->prepare('SELECT code FROM mail_templates WHERE name=? LIMIT 1');
+        if (!$stmt) return '';
+        $stmt->bind_param('s', $name);
+        $result = $stmt->execute() ? $stmt->get_result() : false;
+        $row = $result ? $result->fetch_array(MYSQLI_ASSOC) : null;
+        $stmt->close();
+        return (string) ($row['code'] ?? '');
+    }
 
-function rcode(){ 
-global $db,$POST,$ret; 
-if (is_array($POST)) extract($POST);
-require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
-$site_name= getvar('site_name');
-$config = $db->query("SELECT * FROM config");
-// La tabla config puede estar vacía (base creada sin pasar por el
-// instalador). fetch_array() devuelve false y leer una clave sobre false es
-// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
-$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
-$host = $fetchconfig['smtp_host'] ?? '';
-$username = $fetchconfig['smtp_user'] ?? '';
-$password = $fetchconfig['smtp_pass'] ?? '';
-$port = $fetchconfig['smtp_port'] ?? 25;
-$secure = $fetchconfig['smtp_secure'] ?? '';
-$config_id = $db->query("SELECT * FROM users WHERE user_email='".$email_us."'");
+    private function xcAccountStoreCode(int $id, string $code, ?string $expected = null): bool
+    {
+        global $db;
+        $sql = 'UPDATE users SET code=? WHERE id=?';
+        if ($expected !== null) $sql .= ' AND BINARY code=?';
+        $stmt = $db->prepare($sql);
+        if (!$stmt) return false;
+        if ($expected === null) $stmt->bind_param('si', $code, $id);
+        else $stmt->bind_param('sis', $code, $id, $expected);
+        $ok = $stmt->execute() && $stmt->affected_rows === 1;
+        $stmt->close();
+        return $ok;
+    }
 
-// Se leía la fila ANTES de comprobar si existía: con un correo no
-// registrado, fetch_array() devolvía false, $id_us/$estatus/$oldcode eran
-// null y PHP 8 llenaba la respuesta de warnings. Ahora se comprueba primero.
-if (!$config_id || $config_id->num_rows == 0) { $ret['exe'][]="rcode_error|0";
-return; }
+    private function xcAccountSend(string $email, string $subject, string $template, string $placeholder, string $link, array $config): bool
+    {
+        require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
+        $body = str_replace(
+            ['{var_site_name}', $placeholder],
+            [htmlspecialchars((string) getvar('site_name'), ENT_QUOTES, 'UTF-8'), htmlspecialchars($link, ENT_QUOTES, 'UTF-8')],
+            $template
+        );
+        return Send_Mail($email, $subject, $body, $config['smtp_host'] ?? '',
+            $config['smtp_user'] ?? '', $config['smtp_pass'] ?? '', $config['smtp_port'] ?? 25, $config['smtp_secure'] ?? '');
+    }
 
-$fetchconfig_id = $config_id->fetch_array(MYSQLI_ASSOC);
-$id_us = $fetchconfig_id['id'];
-$estatus = $fetchconfig_id['estatus'];
-$oldcode = $fetchconfig_id['code']; 
-if ($estatus==1){ $ret['exe'][]="rcode_error|1"; 
-return; } 
-// Selecciona plantilla
- $query1 = $db->query("SELECT code FROM mail_templates WHERE name='register'");
- while ($row = $query1->fetch_array(MYSQLI_ASSOC)) {
-    $code = $row['code'];
- }
- $to=$email_us;
- $subject="Verificacion de Email";
- $site_url = $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'];
- $site_url = xc_url('activar/');
- $site_url = preg_replace('/server.php/', '', $site_url);
-if (!empty($_SERVER['HTTPS'])) {
-    $site_url = 'https://' . $site_url;
-} else {
-    $site_url = 'http://' . $site_url;
-}
- $link =$site_url.$oldcode;
- $body = $body->html;
- $body= $code;
- $body = str_replace('{var_site_name}', $site_name, $body);
- $body = str_replace('{var_varification_link}', $link, $body);
- Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name);
- if ($db) $ret['exe'][] = "signup|3";
-  }
+    function rpass()
+    {
+        global $POST, $POST_RAW, $ret;
+        require_once XC_ROOT . '/app/lib/AccountLinks.php';
+        $email = is_string($POST_RAW['email_us'] ?? null) ? $POST_RAW['email_us'] : (string) ($POST['email_us'] ?? '');
+        $user = $this->xcAccountUser($email);
+        if (!$user) { $ret['exe'][] = 'rpass_error|0'; return; }
+        $config = $this->xcAccountConfig();
+        // Las cuentas antiguas creadas con reg_mail=0 podían tener estatus 0.
+        if ((int) ($config['reg_mail'] ?? 0) === 1 && (int) $user['estatus'] === 0) {
+            $ret['exe'][] = 'rpass_error|1';
+            return;
+        }
+        $issued = xc_recovery_issue();
+        $link = xc_account_email_link('recuperar/' . $issued['token']);
+        $template = $this->xcAccountTemplate('recover_pass_link');
+        if ($link === null || strpos($template, '{var_confirm_link}') === false) {
+            error_log('[CyberOne] La URL pública o la plantilla de recuperación no están configuradas.');
+            $ret['exe'][] = 'rpass_error|2';
+            return;
+        }
+        $id = (int) $user['id'];
+        $old = (string) $user['code'];
+        if (!$this->xcAccountStoreCode($id, $issued['record'])) {
+            $ret['exe'][] = 'rpass_error|2';
+            return;
+        }
+        if (!$this->xcAccountSend($email, 'Verificacion de cambio de clave', $template, '{var_confirm_link}', $link, $config)) {
+            // No invalidar una solicitud anterior si el nuevo envío ha fallado.
+            $this->xcAccountStoreCode($id, $old, $issued['record']);
+            $ret['exe'][] = 'rpass_error|2';
+            return;
+        }
+        $ret['exe'][] = 'signup|2';
+    }
 
+    function rcode()
+    {
+        global $POST, $POST_RAW, $ret;
+        require_once XC_ROOT . '/app/lib/AccountLinks.php';
+        $email = is_string($POST_RAW['email_us'] ?? null) ? $POST_RAW['email_us'] : (string) ($POST['email_us'] ?? '');
+        $user = $this->xcAccountUser($email);
+        if (!$user) { $ret['exe'][] = 'rcode_error|0'; return; }
+        if ((int) $user['estatus'] === 1) { $ret['exe'][] = 'rcode_error|1'; return; }
+        $config = $this->xcAccountConfig();
+        $activation = bin2hex(random_bytes(16));
+        $link = xc_account_email_link('activar/' . $activation);
+        $template = $this->xcAccountTemplate('register');
+        if ($link === null || strpos($template, '{var_varification_link}') === false) {
+            error_log('[CyberOne] La URL pública o la plantilla de activación no están configuradas.');
+            $ret['exe'][] = 'rcode_error|2';
+            return;
+        }
+        $id = (int) $user['id'];
+        $old = (string) $user['code'];
+        if (!$this->xcAccountStoreCode($id, $activation)) {
+            $ret['exe'][] = 'rcode_error|2';
+            return;
+        }
+        if (!$this->xcAccountSend($email, 'Verificacion de Email', $template, '{var_varification_link}', $link, $config)) {
+            $this->xcAccountStoreCode($id, $old, $activation);
+            $ret['exe'][] = 'rcode_error|2';
+            return;
+        }
+        $ret['exe'][] = 'signup|3';
+    }
 }

@@ -24,6 +24,7 @@ $routes = [
     // Cuenta
     'GET  /activar/{code}'      => ['AuthActivate',  'code'],
     'GET  /recuperar/{id}'      => ['AuthRecover',   'id'],
+    'POST /recuperar/{id}'      => ['AuthRecover',   'id'],
     'GET  /verificar-correo/{id}' => ['AuthEmailChange', 'id'],
 
     // Archivos

@@ -241,65 +241,45 @@ if ($stmtNick) {
  return; 
  }
  $user_thumb="default.png";
- $activation=bin2hex(random_bytes(16));
- // El esquema usa modo estricto: firma no tiene valor por defecto y la
- // fecha debe caber en user_register (19 caracteres).
- $new = array( 'user_nick' => $user_nick, 'user_passw' => xc_hash($rawPass), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'firma' => '', 'user_register' => date("d-m-Y H:i:s"), 'user_ip' => $dataip[0], 'code' => $activation );
- $user = insert('users',$new);  
-//busca registro por email
- $sql2 = $db->query("SELECT * FROM config");
- while ($r2=$sql2->fetch_array(MYSQLI_ASSOC)){ 
-$reg_m=$r2["reg_mail"];
- break;
-}
-//Si hay registro por email envia correo
- if($reg_m==1 ){ 
+ $activation = bin2hex(random_bytes(16));
+ $configResult = $db->query("SELECT * FROM config");
+ $config = ($configResult ? $configResult->fetch_array(MYSQLI_ASSOC) : null) ?: array();
+ $requiresMail = (int) ($config['reg_mail'] ?? 0) === 1;
+ $link = null;
+ $template = '';
+ if ($requiresMail) {
+     require_once XC_ROOT . '/app/lib/AccountLinks.php';
+     $link = xc_account_email_link('activar/' . $activation);
+     $templateResult = $db->query("SELECT code FROM mail_templates WHERE name='register'");
+     $templateRow = $templateResult ? $templateResult->fetch_array(MYSQLI_ASSOC) : null;
+     $template = (string) ($templateRow['code'] ?? '');
+     if ($link === null || strpos($template, '{var_varification_link}') === false) {
+         error_log('[CyberOne] La URL pública o la plantilla de activación no están configuradas.');
+         $ret['exe'][] = 'signup|1|No se puede enviar la activacion. Contacte al administrador.';
+         return;
+     }
+ }
+ // Las cuentas sin verificación por correo quedan activadas desde el alta.
+ // El esquema exige firma y una fecha de no más de 19 caracteres.
+ $new = array( 'user_nick' => $user_nick, 'user_passw' => xc_hash($rawPass), 'user_sexo' => $user_sexo, 'user_email' => $user_email, 'user_age' => $user_age, 'user_thumb' => $user_thumb, 'firma' => '', 'user_register' => date("d-m-Y H:i:s"), 'user_ip' => $dataip[0], 'estatus' => $requiresMail ? 0 : 1, 'code' => $requiresMail ? $activation : '' );
+ $user = insert('users', $new);
+ if (!$user) {
+     $ret['exe'][] = 'signup|1|Disculpe ha ocurrido un error...';
+     return;
+ }
+ if (!$requiresMail) {
+     $ret['exe'][] = 'signup|0';
+     return;
+ }
  require_once XC_ROOT . '/app/lib/Mailer/Send_Mail.php';
- $site_name= getvar('site_name');
- $config = $db->query("SELECT * FROM config");
- // La tabla config puede estar vacía (base creada sin pasar por el
-// instalador). fetch_array() devuelve false y leer una clave sobre false es
-// un warning en PHP 8 que, con display_errors, rompe la respuesta JSON.
-$fetchconfig = ($config ? $config->fetch_array(MYSQLI_ASSOC) : null) ?: array();
-$host = $fetchconfig['smtp_host'] ?? '';
-$username = $fetchconfig['smtp_user'] ?? '';
-$password = $fetchconfig['smtp_pass'] ?? '';
-$port = $fetchconfig['smtp_port'] ?? 25;
-$secure = $fetchconfig['smtp_secure'] ?? '';
-// Selecciona plantilla
- $query1 = $db->query("SELECT code FROM mail_templates WHERE name='register'");
- while ($row = $query1->fetch_array(MYSQLI_ASSOC)) {
-    $code = $row['code'];
- }
- $to=$user_email;
- $subject="Verificacion de Email";
- $site_url = $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'];
-$site_url = xc_url('activar/');
-$site_url = preg_replace('/server.php/', '', $site_url);
-if (!empty($_SERVER['HTTPS'])) {
-    $site_url = 'https://' . $site_url;
-} else {
-    $site_url = 'http://' . $site_url;
-}
-$link =$site_url.$activation;
- $body = $body->html;
- $body= $code;
- $body = str_replace('{var_site_name}', $site_name, $body);
- $body = str_replace('{var_varification_link}', $link, $body);
-Send_Mail($to,$subject,$body,$host,$username,$password,$port,$secure,$site_name);
- }
-$sql2 = $db->query("SELECT * FROM config");
-while ($r2=$sql2->fetch_array(MYSQLI_ASSOC)) {
-$reg_m=$r2["reg_mail"];
-break;
-}
-if($reg_m==1 ){ 
- if ($user) { $ret['exe'][] = "signup|4"; }
-  else{ $ret['exe'][] = "signup|1|Disculpe ha ocurrido un error..."; }
-  }else{
-	if ($user) { $ret['exe'][] = "signup|0"; }
-  else{ $ret['exe'][] = "signup|1|Disculpe ha ocurrido un error..."; }  
-  }
+ $body = str_replace(
+     ['{var_site_name}', '{var_varification_link}'],
+     [htmlspecialchars((string) getvar('site_name'), ENT_QUOTES, 'UTF-8'), htmlspecialchars($link, ENT_QUOTES, 'UTF-8')],
+     $template
+ );
+ $sent = Send_Mail($rawEmail, 'Verificacion de Email', $body, $config['smtp_host'] ?? '',
+     $config['smtp_user'] ?? '', $config['smtp_pass'] ?? '', $config['smtp_port'] ?? 25, $config['smtp_secure'] ?? '');
+ $ret['exe'][] = $sent ? 'signup|4' : 'signup|1|Cuenta creada, pero no se pudo enviar el correo. Solicite un nuevo codigo de activacion.';
   }
 
 function bye()

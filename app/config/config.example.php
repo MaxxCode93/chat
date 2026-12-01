@@ -14,3 +14,8 @@ $server   = 'localhost';
 $username = 'usuario_mysql';
 $password = 'cambia_esta_clave';
 $database = 'chat';
+
+// Para correos de activación y recuperación en una instalación pública:
+// URL completa del sitio, incluida la subcarpeta (sin barra final).
+// También se puede definir la variable de entorno XC_PUBLIC_URL.
+// define('XC_PUBLIC_URL', 'https://ejemplo.com/chat');
